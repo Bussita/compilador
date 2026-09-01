@@ -1,0 +1,5 @@
+# El argumento de print debe ser atómico: un print aplicado no puede ser
+# argumento de otro print sin paréntesis. La forma correcta es
+# print "a" (print "b" 3).
+
+let x : Nat = print "a" print "b" 3

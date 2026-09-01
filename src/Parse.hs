@@ -151,7 +151,6 @@ atom :: P STerm
 atom =     (flip SConst <$> const <*> getPos)
        <|> flip SV <$> var <*> getPos
        <|> parens expr
-       <|> printOp
 
 -- parsea un par (variable : tipo)
 binding :: P (Name, Ty)
