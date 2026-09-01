@@ -36,8 +36,8 @@ langDef :: LanguageDef u
 langDef = emptyDef {
          commentLine    = "#",
          reservedNames = ["let", "rec","fun", "fix", "then", "else","in",
-                           "ifz", "print","Nat","type"],
-         reservedOpNames = ["->",":","=","+","-"]
+                           "ifz", "print","Nat","type", "Unit","fst","snd"],
+         reservedOpNames = ["->",":","=","+","-", "*"]
         }
 
 whiteSpace :: P ()
@@ -83,19 +83,50 @@ getPos = do pos <- getPosition
 
 tyatom :: P Ty
 tyatom = (reserved "Nat" >> return NatTy)
+         <|> (reserved "Unit" >> return UnitTy)
          <|> parens typeP
+
+tyFactor :: P Ty
+tyFactor = try (do
+            x <- tyatom
+            reservedOp "*"
+            y <- typeP
+            return (TupleTy x y))
+            <|> tyatom
 
 typeP :: P Ty
 typeP = try (do 
-          x <- tyatom
+          x <- tyFactor
           reservedOp "->"
-          y <- typeP
+          y <- tyFactor
           return (FunTy x y))
-      <|> tyatom
+      <|> tyFactor
           
 const :: P Const
-const = CNat <$> num
+const = try (CNat <$> num) 
+        <|> (do
+              parseUnit
+              return CUnit)
 
+parseUnit :: P ()
+parseUnit = do
+              _ <- Tok.symbol lexer "("
+              _ <- Tok.symbol lexer ")"
+              return ()
+
+-- Diferencia una tupla de un par
+parensBody :: P STerm
+parensBody = (do
+                i<-getPos
+                t1 <- expr
+                _ <- Tok.symbol lexer ","
+                t2 <- expr
+                return (STuple i t1 t2))
+              <|> 
+              (do
+                t <- expr
+                return t)
+              
 -- El argumento es opcional: un @print "msg"@ sin aplicar es azúcar para
 -- @fun (x:Nat) -> print "msg" x@ (se η-expande en la elaboración).
 printOp :: P STerm
@@ -206,7 +237,7 @@ letexp = do
 
 -- | Parser de términos
 tm :: P STerm
-tm = app <|> lam <|> ifz <|> printOp <|> fix <|> letexp
+tm = app <|> lam <|> ifz <|> printOp <|> fix <|> letexp <|> parens parensBody
 
 -- | Parser de declaraciones. El tipo declarado es obligatorio:
 -- no se aceptan declaraciones sin tipo (@let x = t@).

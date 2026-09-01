@@ -33,8 +33,10 @@ varChanger local bound t = go 0 t where
   go n (IfZ p c t e) = IfZ p (go n c) (go n t) (go n e)
   go _n t@(Const _ _) = t
   go n (Print p str t) = Print p str (go n t)
+  go n (UnaryOp p op t) = UnaryOp p op (go n t)
   go n (BinaryOp p op t u) = BinaryOp p op (go n t) (go n u)
   go n (Let p v vty m (Sc1 o)) = Let p v vty (go n m) (Sc1 (go (n+1) o))
+  go n (Tuple p t u) = Tuple p (go n t) (go n u)
 
 -- `open n t` reemplaza la primera variable ligada
 -- en `t` (que debe ser un Scope con una sola variable que 

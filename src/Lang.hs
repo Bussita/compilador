@@ -39,23 +39,31 @@ data STm info ty var =
   | SLet info Bool (var, ty) [([var], ty)] (STm info ty var) (STm info ty var)
     -- ^ @SLet i rec (f, τ) binders def cuerpo@. El Bool indica si es @let rec@.
     --   Si @binders@ no es vacío, τ es el tipo de *retorno*: @let f (x:σ) : τ = def in cuerpo@.
+  | SUnaryOp info UnaryOp (STm info ty var)
+  | STuple info (STm info ty var) (STm info ty var)
   deriving (Show, Functor)
 
 -- | AST de Tipos
 data Ty =
       NatTy
+    | UnitTy
     | FunTy Ty Ty
+    | TupleTy Ty Ty
     deriving (Show,Eq)
 
 type Name = String
 
 type STerm = STm Pos Ty Name -- ^ 'STm' tiene 'Name's como variables ligadas y libres y globales, guarda posición  
 
-newtype Const = CNat Int
+data Const =  CNat Int | CUnit
   deriving Show
-
+ 
 data BinaryOp = Add | Sub
   deriving Show
+
+data UnaryOp = Fst | Snd
+  deriving Show
+
 
 -- | Declaraciones superficiales. A diferencia de 'Decl' guardan si la
 --   declaración es recursiva, la lista de binders y el tipo de retorno declarado.
@@ -92,6 +100,8 @@ data Tm info var =
   | Fix info Name Ty Name Ty (Scope2 info var)
   | IfZ info (Tm info var) (Tm info var) (Tm info var)
   | Let info Name Ty (Tm info var)  (Scope info var)
+  | UnaryOp info UnaryOp (Tm info var)
+  | Tuple info (Tm info ty var) (Tm info ty var)
   deriving (Show, Functor)
 
 
