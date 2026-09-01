@@ -75,6 +75,12 @@ tc (BinaryOp p op t u) bs = do
          tu <- tc u bs
          _ <- expect NatTy tu
          return (BinaryOp (p,NatTy) op tt tu)
+tc (UnaryOp p op t) bs = do
+         tuplety <- tc t bs
+         _ <- expect TupleTy tuplety
+         let ty1 = tc t bs
+         return (UnaryOp (p,x) tuplety)
+
 
 -- | @'typeError' t s@ lanza un error de tipo para el término @t@ 
 typeError :: MonadFD4 m => TTerm   -- ^ término que se está chequeando  

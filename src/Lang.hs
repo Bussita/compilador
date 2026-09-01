@@ -101,7 +101,7 @@ data Tm info var =
   | IfZ info (Tm info var) (Tm info var) (Tm info var)
   | Let info Name Ty (Tm info var)  (Scope info var)
   | UnaryOp info UnaryOp (Tm info var)
-  | Tuple info (Tm info ty var) (Tm info ty var)
+  | Tuple info (Tm info var) (Tm info var)
   deriving (Show, Functor)
 
 

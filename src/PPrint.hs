@@ -146,15 +146,19 @@ ppName = id
 -- | Pretty printer para tipos (Doc)
 ty2doc :: Ty -> Doc AnsiStyle
 ty2doc NatTy     = typeColor (pretty "Nat")
+ty2doc UnitTy    = typeColor (pretty "Unit")
 ty2doc (FunTy x@(FunTy _ _) y) = sep [parens (ty2doc x), typeOpColor (pretty "->"),ty2doc y]
 ty2doc (FunTy x y) = sep [ty2doc x, typeOpColor (pretty "->"),ty2doc y] 
-
+ty2doc (TupleTy x@(TupleTy _ _) y) = sep [parens (ty2doc x), typeOpColor (pretty "*"),ty2doc y]
+ty2doc (TupleTy x@(FunTy _ _) y) = sep [parens (ty2doc x), typeOpColor (pretty "*"),ty2doc y]
+ty2doc (TupleTy x y) = sep [ty2doc x, typeOpColor (pretty "*"),ty2doc y]
 -- | Pretty printer para tipos (String)
 ppTy :: Ty -> String
 ppTy = render . ty2doc
 
 c2doc :: Const -> Doc AnsiStyle
 c2doc (CNat n) = constColor (pretty (show n))
+c2doc CUnit    = constColor (pretty "()")
 
 binary2doc :: BinaryOp -> Doc AnsiStyle
 binary2doc Add = opColor (pretty "+")
@@ -225,19 +229,19 @@ t2doc at (SLet _ isRec (v,ty) bs t t') =
   , nest 2 (t2doc False t') ]
 
 t2doc at (STuple _ t u) =
-  parensIf at $
+  parenIf at $ sep [pretty "(", t2doc False t, pretty ",", t2doc False u, pretty ")"]
   
 t2doc at (SBinaryOp _ o a b) =
   parenIf at $
   t2doc True a <+> binary2doc o <+> t2doc True b
 
 t2doc at (SUnaryOp _ o a) =
-  parensIf at $
+  parenIf at $
   unary2doc o <+> t2doc True a
 
 unary2doc :: UnaryOp -> Doc AnsiStyle
 unary2doc Fst = opColor (pretty "fst")
-unary2doc Add = opColor (pretty "snd")
+unary2doc Snd = opColor (pretty "snd")
 
 binding2doc :: (Name, Ty) -> Doc AnsiStyle
 binding2doc (x, ty) =
