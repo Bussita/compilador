@@ -21,6 +21,7 @@ import PPrint ( ppName, pp )
 semOp :: BinaryOp -> Int -> Int -> Int
 semOp Add x y=  x + y
 semOp Sub x y = max 0 (x - y)
+semOp Mul x y = x * y
 
 -- | Evaluador de términos CBV
 eval ::  MonadFD4 m => TTerm -> m TTerm

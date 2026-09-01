@@ -54,7 +54,7 @@ type STerm = STm Pos Ty Name -- ^ 'STm' tiene 'Name's como variables ligadas y l
 newtype Const = CNat Int
   deriving Show
 
-data BinaryOp = Add | Sub
+data BinaryOp = Add | Sub | Mul
   deriving Show
 
 -- | Declaraciones superficiales. A diferencia de 'Decl' guardan si la

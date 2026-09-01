@@ -158,6 +158,7 @@ c2doc (CNat n) = constColor (pretty (show n))
 binary2doc :: BinaryOp -> Doc AnsiStyle
 binary2doc Add = opColor (pretty "+")
 binary2doc Sub = opColor (pretty "-")
+binary2doc Sub = opColor (pretty "*")
 
 collectApp :: STerm -> (STerm, [STerm])
 collectApp = go [] where

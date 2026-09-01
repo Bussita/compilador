@@ -37,7 +37,7 @@ langDef = emptyDef {
          commentLine    = "#",
          reservedNames = ["let", "rec","fun", "fix", "then", "else","in",
                            "ifz", "print","Nat","type"],
-         reservedOpNames = ["->",":","=","+","-"]
+         reservedOpNames = ["->",":","=","+","-", "*"]
         }
 
 whiteSpace :: P ()
@@ -110,7 +110,8 @@ binary :: String -> BinaryOp -> Assoc -> Operator String () Identity STerm
 binary s f = Ex.Infix (reservedOp s >> return (SBinaryOp NoPos f))
 
 table :: [[Operator String () Identity STerm]]
-table = [[binary "+" Add Ex.AssocLeft,
+table = [[binary "*" Mul Ex.AssocLeft],
+          [binary "+" Add Ex.AssocLeft,
           binary "-" Sub Ex.AssocLeft]]
 
 expr :: P STerm
