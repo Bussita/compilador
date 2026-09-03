@@ -19,7 +19,7 @@
 # tests/base corre siempre. Las demás carpetas contienen tests que usan
 # sintaxis que la base no parsea, y se activan al implementar esa extensión.
 TESTDIRS ?= tests/base
-# TESTDIRS += tests/tp1                  # tuplas y unit (TP1)
+TESTDIRS += tests/tp1                  # tuplas y unit (TP1)
 # TESTDIRS += tests/tp1-opcional         # sinónimos de tipos (opcional del TP1)
 
 # ── Backends a chequear sobre los good/ de las entregas activas ─────────────

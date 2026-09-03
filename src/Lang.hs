@@ -138,6 +138,8 @@ getInfo (Fix i _ _ _ _ _ ) = i
 getInfo (IfZ i _ _ _     ) = i
 getInfo (Let i _ _ _ _   ) = i
 getInfo (BinaryOp i _ _ _) = i
+getInfo (UnaryOp i _ _)    = i
+getInfo (Tuple i _ _)      = i
 
 getTy :: TTerm -> Ty
 getTy = snd . getInfo
@@ -153,9 +155,11 @@ mapInfo f (Lam i x ty (Sc1 y)) = Lam (f i) x ty (Sc1 $ mapInfo f y)
 mapInfo f (App i x y ) = App (f i) (mapInfo f x) (mapInfo f y)
 mapInfo f (Print i msg y) = Print (f i) msg (mapInfo f y)
 mapInfo f (BinaryOp i x y z ) = BinaryOp (f i) x (mapInfo f y) (mapInfo f z)
+mapInfo f (UnaryOp i op t) = UnaryOp (f i) op (mapInfo f t)
 mapInfo f (Fix i x xty y yty (Sc2 z)) = Fix (f i) x xty y yty (Sc2 $ mapInfo f z)
 mapInfo f (IfZ i x y z) = IfZ (f i) (mapInfo f x) (mapInfo f y) (mapInfo f z)
 mapInfo f (Let i x xty y (Sc1 z)) = Let (f i) x xty (mapInfo f y) (Sc1 $ mapInfo f z)
+mapInfo f (Tuple i t u) = Tuple (f i) (mapInfo f t) (mapInfo f u)
 
 -- | Obtiene los nombres de variables (abiertas o globales) de un término.
 freeVars :: Tm info Var -> [Name]
@@ -167,7 +171,9 @@ freeVars tm = nubSort $ go tm [] where
   go (App   _ l r             ) xs = go l $ go r xs
   go (Print _ _ t             ) xs = go t xs
   go (BinaryOp _ _ t u        ) xs = go t $ go u xs
+  go (UnaryOp _ _ t           ) xs = go t xs
   go (Fix _ _ _ _ _ (Sc2 t)   ) xs = go t xs
   go (IfZ _ c t e             ) xs = go c $ go t $ go e xs
   go (Const _ _               ) xs = xs
   go (Let _ _ _ e (Sc1 t)     ) xs = go e (go t xs)
+  go (Tuple _ t u             ) xs = go t $ go u xs 

@@ -90,7 +90,7 @@ tyFactor :: P Ty
 tyFactor = try (do
             x <- tyatom
             reservedOp "*"
-            y <- typeP
+            y <- tyFactor
             return (TupleTy x y))
             <|> tyatom
 
@@ -98,35 +98,13 @@ typeP :: P Ty
 typeP = try (do 
           x <- tyFactor
           reservedOp "->"
-          y <- tyFactor
+          y <- typeP
           return (FunTy x y))
       <|> tyFactor
           
 const :: P Const
-const = try (CNat <$> num) 
-        <|> (do
-              parseUnit
-              return CUnit)
+const = CNat <$> num 
 
-parseUnit :: P ()
-parseUnit = do
-              _ <- Tok.symbol lexer "("
-              _ <- Tok.symbol lexer ")"
-              return ()
-
--- Diferencia una tupla de un par
-parensBody :: P STerm
-parensBody = (do
-                i<-getPos
-                t1 <- expr
-                _ <- Tok.symbol lexer ","
-                t2 <- expr
-                return (STuple i t1 t2))
-              <|> 
-              (do
-                t <- expr
-                return t)
-              
 -- El argumento es opcional: un @print "msg"@ sin aplicar es azúcar para
 -- @fun (x:Nat) -> print "msg" x@ (se η-expande en la elaboración).
 printOp :: P STerm
@@ -150,7 +128,7 @@ expr = Ex.buildExpressionParser table tm
 atom :: P STerm
 atom =     (flip SConst <$> const <*> getPos)
        <|> flip SV <$> var <*> getPos
-       <|> parens expr
+       <|> parens parensOptions
 
 -- parsea un par (variable : tipo)
 binding :: P (Name, Ty)
@@ -234,9 +212,37 @@ letexp = do
   body <- expr
   return (SLet i isRec vty bs def body)
 
+unaryOp :: P STerm
+unaryOp = parseFst <|> parseSnd
+
+parseFst :: P STerm
+parseFst = do
+  i <- getPos
+  reserved "fst"
+  t <- expr
+  return (SUnaryOp i Fst t)
+
+parseSnd :: P STerm
+parseSnd = do
+  i <- getPos
+  reserved "snd"
+  t <- expr
+  return (SUnaryOp i Snd t)
+
+tupleBody :: P STerm
+tupleBody = do
+  i<-getPos
+  t1 <- expr
+  _ <- Tok.symbol lexer ","
+  t2 <- expr
+  return (STuple i t1 t2)
+
+parensOptions :: P STerm
+parensOptions = (try tupleBody <|> expr) <|> (flip SConst <$> (return CUnit) <*> getPos)
+
 -- | Parser de términos
 tm :: P STerm
-tm = app <|> lam <|> ifz <|> printOp <|> fix <|> letexp <|> parens parensBody
+tm = app <|> lam <|> ifz <|> printOp <|> fix <|> letexp <|> unaryOp
 
 -- | Parser de declaraciones. El tipo declarado es obligatorio:
 -- no se aceptan declaraciones sin tipo (@let x = t@).

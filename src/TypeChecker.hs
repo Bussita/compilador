@@ -77,11 +77,12 @@ tc (BinaryOp p op t u) bs = do
          return (BinaryOp (p,NatTy) op tt tu)
 tc (UnaryOp p op t) bs = do
          tupleTyped <- tc t bs
-         case tupleTyped of
-            Tuple (_, TupleTy ty1 ty2) _ _ -> case op of
-                                                Fst -> return (UnaryOp (p,ty1) op tupleTyped)
-                                                Snd -> return (UnaryOp (p,ty2) op tupleTyped)
-            wrongType -> typeError tupleTyped ("Se esperaba TupleTy pero se dió" ++ show wrongType ++ "\n") 
+         tipo <- return (getTy tupleTyped)
+         case tipo of
+            TupleTy ty1 ty2 -> case op of
+                                 Fst -> return (UnaryOp (p,ty1) op tupleTyped)
+                                 Snd -> return (UnaryOp (p,ty2) op tupleTyped)
+            wrongType -> typeError tupleTyped ("Se esperaba TupleTy pero se dió " ++ show wrongType ++ "\n") 
 tc (Tuple p t u) bs = do
          tt <- tc t bs
          ut <- tc u bs
