@@ -76,10 +76,16 @@ tc (BinaryOp p op t u) bs = do
          _ <- expect NatTy tu
          return (BinaryOp (p,NatTy) op tt tu)
 tc (UnaryOp p op t) bs = do
-         tuplety <- tc t bs
-         _ <- expect TupleTy tuplety
-         let ty1 = tc t bs
-         return (UnaryOp (p,x) tuplety)
+         tupleTyped <- tc t bs
+         case tupleTyped of
+            Tuple (_, TupleTy ty1 ty2) _ _ -> case op of
+                                                Fst -> return (UnaryOp (p,ty1) op tupleTyped)
+                                                Snd -> return (UnaryOp (p,ty2) op tupleTyped)
+            wrongType -> typeError tupleTyped ("Se esperaba TupleTy pero se dió" ++ show wrongType ++ "\n") 
+tc (Tuple p t u) bs = do
+         tt <- tc t bs
+         ut <- tc u bs
+         return (Tuple (p, TupleTy (getTy tt) (getTy ut)) tt ut)
 
 
 -- | @'typeError' t s@ lanza un error de tipo para el término @t@ 
