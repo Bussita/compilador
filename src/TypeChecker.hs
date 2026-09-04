@@ -34,6 +34,7 @@ tc (V p (Global n)) bs = case lookup n bs of
                            Nothing -> failPosFD4 p $ "Variable no declarada "++ppName n
                            Just ty -> return (V (p,ty) (Global n))
 tc (Const p (CNat n)) _ = return (Const (p,NatTy) (CNat n))
+tc (Const p (CUnit)) _  = return (Const (p, UnitTy) CUnit)
 tc (Print p str t) bs = do 
       tt <- tc t bs
       _ <- expect NatTy tt

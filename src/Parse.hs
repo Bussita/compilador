@@ -119,16 +119,21 @@ binary :: String -> BinaryOp -> Assoc -> Operator String () Identity STerm
 binary s f = Ex.Infix (reservedOp s >> return (SBinaryOp NoPos f))
 
 table :: [[Operator String () Identity STerm]]
-table = [[binary "+" Add Ex.AssocLeft,
+table = [ [binary "+" Add Ex.AssocLeft,
           binary "-" Sub Ex.AssocLeft]]
 
 expr :: P STerm
 expr = Ex.buildExpressionParser table tm
 
 atom :: P STerm
-atom =     (flip SConst <$> const <*> getPos)
+atom = (flip SConst <$> const <*> getPos)
        <|> flip SV <$> var <*> getPos
        <|> parens parensOptions
+
+
+atom' :: P STerm
+atom' = unaryOp    
+        <|> atom
 
 -- parsea un par (variable : tipo)
 binding :: P (Name, Ty)
@@ -160,8 +165,8 @@ lam = do i <- getPos
 -- Nota el parser app también parsea un solo atom.
 app :: P STerm
 app = do i <- getPos
-         f <- atom
-         args <- many atom
+         f <- atom'
+         args <- many atom'
          return (foldl (SApp i) f args)
 
 ifz :: P STerm
@@ -219,14 +224,14 @@ parseFst :: P STerm
 parseFst = do
   i <- getPos
   reserved "fst"
-  t <- expr
+  t <- atom
   return (SUnaryOp i Fst t)
 
 parseSnd :: P STerm
 parseSnd = do
   i <- getPos
   reserved "snd"
-  t <- expr
+  t <- atom
   return (SUnaryOp i Snd t)
 
 tupleBody :: P STerm
@@ -242,7 +247,7 @@ parensOptions = (try tupleBody <|> expr) <|> (flip SConst <$> (return CUnit) <*>
 
 -- | Parser de términos
 tm :: P STerm
-tm = app <|> lam <|> ifz <|> printOp <|> fix <|> letexp <|> unaryOp
+tm = app <|> lam <|> ifz <|> printOp <|> fix <|> letexp
 
 -- | Parser de declaraciones. El tipo declarado es obligatorio:
 -- no se aceptan declaraciones sin tipo (@let x = t@).
