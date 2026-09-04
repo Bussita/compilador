@@ -252,15 +252,27 @@ tm = app <|> lam <|> ifz <|> printOp <|> fix <|> letexp
 -- | Parser de declaraciones. El tipo declarado es obligatorio:
 -- no se aceptan declaraciones sin tipo (@let x = t@).
 decl :: P SDecl
-decl = do
+decl = letDecl <|> cTy
+
+cTy :: P STy
+cTy = do
+     i <- getPos
+     reserved "type"
+     name <- tyIdentifier
+     _ <- reservedOp "="
+     tipoDelName <- typeP
+     return (CustomType name tipoDelName)
+
+letDecl :: P SDecl
+letDecl = do
      i <- getPos
      reserved "let"
      (isRec, (v, ty), bs) <- letHead
      reservedOp "="
      t <- expr
      return (SDecl i isRec v bs ty t)
-
 -- | Parser de programas (listas de declaraciones)
+
 program :: P [SDecl]
 program = many decl
 
