@@ -104,23 +104,23 @@ elab' env (SLet p True (f,rty) bs def body) = case expandBinders bs of
     elab' env (SLet p True (f, buildFunTy rest rty) [single (x,xty)]
                     (SLam p (map single rest) def) body)
 
-findSyn :: [Name, Ty] -> Name -> Maybe Ty
+findSyn :: [(Name, Ty)] -> Name -> Maybe Ty
 findSyn [] _ = Nothing
 findSyn ((n, ty):xs) name = if n == name then ty else findSyn xs name
 
 elabType :: MonadFD4 m => STy -> m Ty
 elabType = elabType' []
 
-elabType' :: MonadFD4 m => [Name, Ty] -> STy -> m Ty
-elabTy tyEnv (CustomType name) = case findSyn tyEnv name of
+elabType' :: MonadFD4 m => [(Name, Ty)] -> STy -> m Ty
+elabType' tyEnv (CustomType name) = case findSyn tyEnv name of
                                       Just ty -> return ty
-                                      --Nothing -> failPosFD4 "" COMPLETAR
+                                      Nothing -> failPosFD4 0 ("Tipo no declarado: " ++ name)
 
 -- | Elabora una declaración superficial, desugarando los argumentos y el
 -- @rec@ igual que en los términos. El tipo completo de la declaración se
 -- calcula a partir de los binders y el tipo de retorno declarado.
 elabDecl :: MonadFD4 m => SDecl -> m (Decl Term)
-elabDecl (STypeSyn p name ty) = 
+elabDecl (STypeDecl p name ty) = TypeDecl p name <$> elabType ty
 elabDecl (SDecl p False v []  ty body) = Decl p v ty <$> elab body
 elabDecl (SDecl p False f bs rty body) =
   Decl p f (buildFunTy (expandBinders bs) rty) <$> elab (SLam p bs body)
