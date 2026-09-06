@@ -48,7 +48,7 @@ data STy =
     | SUnitTy
     | SFunTy STy STy
     | STupleTy STy STy
-    | CustomType Name STy
+    | CustomType Name
     deriving (Show,Eq)
 
 -- | AST de Tipos
@@ -79,10 +79,16 @@ data SDecl = SDecl
   { sdeclPos     :: Pos
   , sdeclRec     :: Bool             -- ^ ¿es un @let rec@?
   , sdeclName    :: Name
-  , sdeclBinders :: [([Name], Ty)]   -- ^ multibinders (vacío si no es una función)
+  , sdeclBinders :: [([Name], STy)]   -- ^ multibinders (vacío si no es una función)
   , sdeclTy      :: STy               -- ^ tipo de retorno declarado
   , sdeclBody    :: STerm
-  } | COMPLETAR ACA LEELO 
+  } 
+  | STypeDecl 
+    {
+      sdeclPos    :: Pos
+    , sdeclName   :: Name
+    , sdeclTy     :: STy
+  }
   deriving Show
 
 -- | tipo de datos de declaraciones, parametrizado por el tipo del cuerpo de la declaración

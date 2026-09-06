@@ -88,6 +88,9 @@ evalDecl (Decl p x ty e) = do
     return (Decl p x ty e')
 
 handleDecl ::  MonadFD4 m => SDecl -> m ()
+handleDecl d@(STypeDecl p name ty) = do
+                                    td <- elabDecl d >>= tcDecl
+                                    addDecl td
 handleDecl d = do
         m <- getMode
         case m of
