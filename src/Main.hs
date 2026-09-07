@@ -88,14 +88,18 @@ evalDecl (Decl p x ty e) = do
     return (Decl p x ty e')
 
 handleDecl ::  MonadFD4 m => SDecl -> m ()
-handleDecl d@(STypeDecl p name ty) = 
-  if name == "Nat" || name == "Unit" then
+handleDecl (STypeDecl p name ty)
+  | name == "Nat" || name == "Unit" =
     failPosFD4 p ("No se puede redefinir el tipo " ++ name)
-  else
-  do
-    realType <- translateType ty
-    _ <- addSyn name realType
-handleDecl d@(SDecl p isRec name bs sty body) = do
+  | otherwise = do
+      msyn <- lookupSyn name
+      case msyn of
+        Just _  -> failPosFD4 p ("El sinónimo de tipo " ++ name ++ " ya está declarado")
+        Nothing -> do
+          ty' <- elabTy p ty
+          addSyn name ty'
+          
+handleDecl d = do
         m <- getMode
         case m of
           Typecheck -> do
