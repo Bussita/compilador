@@ -89,20 +89,21 @@ evalDecl (Decl p x ty e) = do
 
 handleDecl ::  MonadFD4 m => SDecl -> m ()
 handleDecl d@(STypeDecl p name ty) = do
+                                    _ <- addSyn d
                                     td <- elabDecl d >>= tcDecl
-                                    addDecl td
+                                    addLetDecl td
 handleDecl d = do
         m <- getMode
         case m of
           Typecheck -> do
               td <- typecheckDecl d
-              addDecl td
+              addLetDecl td
               ppterm <- ppDecl td
               printFD4 ppterm
           Eval -> do
               td <- typecheckDecl d
               ed <- evalDecl td
-              addDecl ed
+              addLetDecl ed
 
       where
         typecheckDecl :: MonadFD4 m => SDecl -> m (Decl TTerm)

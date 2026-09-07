@@ -21,12 +21,14 @@ module MonadFD4 (
   runFD4,
   lookupDecl,
   lookupTy,
+  lookupSyn,
   printFD4,
   getMode,
   getOpt,
   failPosFD4,
   failFD4,
-  addDecl,
+  addLetDecl,
+  addSyn,
   catchErrors,
   MonadFD4,
   module Control.Monad.Except,
@@ -70,8 +72,8 @@ getMode = asks modo
 printFD4 :: MonadFD4 m => String -> m ()
 printFD4 = liftIO . putStrLn
 
-addDecl :: MonadFD4 m => Decl TTerm -> m ()
-addDecl d = modify (\s -> s { glb = d : glb s })
+addLetDecl :: MonadFD4 m => Decl TTerm -> m ()
+addLetDecl d = modify (\s -> s { glb = d : glb s })
 
 lookupDecl :: MonadFD4 m => Name -> m (Maybe TTerm)
 lookupDecl nm = do
@@ -97,6 +99,18 @@ catchErrors  :: MonadFD4 m => m a -> m (Maybe a)
 catchErrors c = catchError (Just <$> c)
                            (\e -> liftIO $ hPrint stderr e
                               >> return Nothing)
+
+-- Actualización para sinónimo de tipos.
+addSyn :: MonadFD4 m => SDecl -> m ()
+addSyn sd@(STypeDecl _ _ _) = modify (\s -> s { nameMap = [(sdeclName sd, sdeclTy sd)] ++ nameMap s })
+
+lookupSyn :: MonadFD4 m => Name -> m (Maybe STy)
+lookupSyn name = do
+            s <- get
+            case lookup name (nameMap s) of
+               Just (CustomType name2) -> lookupSyn name2
+               Just sty                -> return (Just sty)
+               Nothing                 -> return Nothing
 
 ----
 -- Importante, no eta-expandir porque GHC no hace una

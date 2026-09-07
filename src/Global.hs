@@ -11,7 +11,8 @@ module Global where
 
 import Lang
 
-newtype GlEnv = GlEnv {glb :: [Decl TTerm]}
+data GlEnv = GlEnv {glb     :: [Decl TTerm]
+                      ,nameMap :: [(Name, STy)]}
 
 -- ^ Entorno de tipado de declaraciones globales
 tyEnv :: GlEnv ->  [(Name,Ty)]
@@ -30,4 +31,4 @@ data Conf = Conf {
 
 -- | Valor del estado inicial
 initialEnv :: GlEnv
-initialEnv = GlEnv  []
+initialEnv = GlEnv  [] []

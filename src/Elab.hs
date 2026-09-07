@@ -22,17 +22,17 @@ import Subst
 import MonadFD4 ( MonadFD4, failPosFD4 )
 
 -- | Aplana los multibinders: @[([x,y],σ),([z],τ)]@ pasa a @[(x,σ),(y,σ),(z,τ)]@
-expandBinders :: [([Name], Ty)] -> [(Name, Ty)]
+expandBinders :: [([Name], STy)] -> [(Name, STy)]
 expandBinders bs = [ (x, ty) | (xs, ty) <- bs, x <- xs ]
 
 -- | Reconstruye un binder simple como multibinder
-single :: (Name, Ty) -> ([Name], Ty)
+single :: (Name, STy) -> ([Name], STy)
 single (x, ty) = ([x], ty)
 
 -- | El tipo de una función a partir de sus binders y su tipo de retorno:
 -- @buildFunTy [(x,σ),(y,τ)] ρ = σ -> τ -> ρ@
-buildFunTy :: [(Name, Ty)] -> Ty -> Ty
-buildFunTy bs rty = foldr (FunTy . snd) rty bs
+buildFunTy :: [(Name, STy)] -> STy -> STy
+buildFunTy bs rty = foldr (SFunTy . snd) rty bs
 
 -- | 'elab' desugara y transforma variables ligadas en índices de de Bruijn
 -- en un término dado.
@@ -104,31 +104,28 @@ elab' env (SLet p True (f,rty) bs def body) = case expandBinders bs of
     elab' env (SLet p True (f, buildFunTy rest rty) [single (x,xty)]
                     (SLam p (map single rest) def) body)
 
-findSyn :: [(Name, Ty)] -> Name -> Maybe Ty
-findSyn [] _ = Nothing
-findSyn ((n, ty):xs) name = if n == name then ty else findSyn xs name
+elabType :: MonadFD4 m => SDecl -> m Ty
+elabType sd@(STypeDecl p name ty) = case elabType' name ty of
+                                      Just ty' -> return ty'
+                                      Nothing  -> failPosFD4 ("Fallo en la elaboración del tipo " ++ name ++ " hacia el tipo" ++ (show ty))   
 
-elabType :: MonadFD4 m => STy -> m Ty
-elabType = elabType' []
-
-elabType' :: MonadFD4 m => [(Name, Ty)] -> STy -> m Ty
-elabType' tyEnv (CustomType name) = case findSyn tyEnv name of
-                                      Just ty -> return ty
-                                      Nothing -> failPosFD4 0 ("Tipo no declarado: " ++ name)
-
+elabType' :: MonadFD4 m => Name -> Ty -> m (Maybe Ty)
+elabType' name t               = do
+                                    t' <- lookupSyn name
+                                    if t' == t then return (Just t') else return Nothing
 -- | Elabora una declaración superficial, desugarando los argumentos y el
 -- @rec@ igual que en los términos. El tipo completo de la declaración se
 -- calcula a partir de los binders y el tipo de retorno declarado.
 elabDecl :: MonadFD4 m => SDecl -> m (Decl Term)
-elabDecl (STypeDecl p name ty) = TypeDecl p name <$> elabType ty
-elabDecl (SDecl p False v []  ty body) = Decl p v ty <$> elab body
-elabDecl (SDecl p False f bs rty body) =
-  Decl p f (buildFunTy (expandBinders bs) rty) <$> elab (SLam p bs body)
-elabDecl (SDecl p True  f bs rty body) = case expandBinders bs of
+elabDecl sd@(STypeDecl p name ty) = TypeDecl p name <$> elabType sd
+elabDecl sd@(SDecl p False v []  ty body) = Decl p v (elabType ty) <$> elab body
+elabDecl sd@(SDecl p False f bs rty body) =
+  Decl p f (buildFunTy (expandBinders bs) (elabType rty) ) <$> elab (SLam p bs body)
+elabDecl sd@(SDecl p True  f bs rty body) = case expandBinders bs of
   [] -> failPosFD4 p "let rec requiere al menos un argumento"
   [(x,xty)] ->
     let fty = FunTy xty rty
-    in  Decl p f fty <$> elab (SFix p (f,fty) [([x],xty)] body)
+    in  Decl p f (elabType fty) <$> elab (SFix p (f,fty) [([x],xty)] body)
   (x,xty):rest ->
     elabDecl (SDecl p True f [single (x,xty)] (buildFunTy rest rty)
                     (SLam p (map single rest) body))
