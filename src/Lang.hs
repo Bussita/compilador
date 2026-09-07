@@ -98,11 +98,6 @@ data Decl a = Decl
   , declTy   :: Ty
   , declBody :: a
   }
-  | TypeDecl
-  { declPos  :: Pos
-  , declName :: Name
-  , declTy   :: Ty
-  }
   deriving (Show, Functor)
 
 -- | AST de los términos. 

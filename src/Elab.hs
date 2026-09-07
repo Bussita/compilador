@@ -15,11 +15,12 @@ La elaboración puede fallar (por ejemplo, un @let rec@ sin argumentos no puede
 desugararse a un @fix@), por eso trabaja en la mónada 'MonadFD4'.
 -}
 
-module Elab ( elab, elabDecl ) where
+module Elab ( elab, elabDecl, elabTy ) where
 
 import Lang
 import Subst
-import MonadFD4 ( MonadFD4, failPosFD4 )
+import Common ( Pos )
+import MonadFD4 ( MonadFD4, failPosFD4, lookupSyn )
 
 -- | Aplana los multibinders: @[([x,y],σ),([z],τ)]@ pasa a @[(x,σ),(y,σ),(z,τ)]@
 expandBinders :: [([Name], STy)] -> [(Name, STy)]
@@ -55,16 +56,20 @@ elab' env (SLam p bs t) = case expandBinders bs of
   bs' -> elabLam env bs'
   where
     elabLam env' []            = elab' env' t
-    elabLam env' ((x,xty):rest) =
-      Lam p x xty . close x <$> elabLam (x:env') rest
+    elabLam env' ((x,xty):rest) = do
+      xty' <- elabTy p xty
+      Lam p x xty' . close x <$> elabLam (x:env') rest
 
 -- fix (f:τf) (x:τ) (x₁:τ₁) ... -> t: el fix abstrae solo el primer argumento,
 -- el resto se desugara a un fun dentro del cuerpo
 elab' env (SFix p (f,fty) bs t) = case expandBinders bs of
   [] -> failPosFD4 p "fix requiere al menos un argumento"
-  (x,xty):rest ->
+  (x,xty):rest -> do
+    fty' <- elabTy p fty
+    xty' <- elabTy p xty
     let body = if null rest then t else SLam p (map single rest) t
-    in  Fix p f fty x xty . close2 f x <$> elab' (x:f:env) body
+    Fix p f fty' x xty' . close2 f x <$> elab' (x:f:env) body
+
 
 elab' env (SIfZ p c t e) = IfZ p <$> elab' env c <*> elab' env t <*> elab' env e
 
@@ -85,8 +90,9 @@ elab' env (SApp p h a) = App p <$> elab' env h <*> elab' env a
 
 
 -- let (x:τ) = def in body  (forma núcleo)
-elab' env (SLet p False (v,vty) [] def body) =
-  Let p v vty <$> elab' env def <*> (close v <$> elab' (v:env) body)
+elab' env (SLet p False (v,vty) [] def body) = do
+  vty' <- elabTy p vty
+  Let p v vty' <$> elab' env def <*> (close v <$> elab' (v:env) body)
 
 -- let f (x₁:τ₁) ... : τ = def in body  ≡  let f : τ₁ -> ... -> τ = fun (x₁:τ₁) ... -> def in body
 elab' env (SLet p False (f,rty) bs def body) =
@@ -98,34 +104,36 @@ elab' env (SLet p False (f,rty) bs def body) =
 elab' env (SLet p True (f,rty) bs def body) = case expandBinders bs of
   [] -> failPosFD4 p "let rec requiere al menos un argumento"
   [(x,xty)] ->
-    let fty = FunTy xty rty
+    let fty = SFunTy xty rty
     in  elab' env (SLet p False (f,fty) [] (SFix p (f,fty) [([x],xty)] def) body)
   (x,xty):rest ->
     elab' env (SLet p True (f, buildFunTy rest rty) [single (x,xty)]
                     (SLam p (map single rest) def) body)
 
-elabType :: MonadFD4 m => SDecl -> m Ty
-elabType sd@(STypeDecl p name ty) = case elabType' name ty of
-                                      Just ty' -> return ty'
-                                      Nothing  -> failPosFD4 ("Fallo en la elaboración del tipo " ++ name ++ " hacia el tipo" ++ (show ty))   
-
-elabType' :: MonadFD4 m => Name -> Ty -> m (Maybe Ty)
-elabType' name t               = do
-                                    t' <- lookupSyn name
-                                    if t' == t then return (Just t') else return Nothing
+-- va de un tipo superficial a un core, expandiendo los sinonimos
+elabTy :: MonadFD4 m => Pos -> STy -> m Ty
+elabTy _ SNatTy           = return NatTy
+elabTy _ SUnitTy          = return UnitTy
+elabTy p (SFunTy t u)     = FunTy   <$> elabTy p t <*> elabTy p u
+elabTy p (STupleTy t u)   = TupleTy <$> elabTy p t <*> elabTy p u
+elabTy p (CustomType n)   = do
+  mty <- lookupSyn n
+  case mty of
+    Just ty -> return ty
+    Nothing -> failPosFD4 p ("Tipo no declarado: " ++ n)
 -- | Elabora una declaración superficial, desugarando los argumentos y el
 -- @rec@ igual que en los términos. El tipo completo de la declaración se
 -- calcula a partir de los binders y el tipo de retorno declarado.
 elabDecl :: MonadFD4 m => SDecl -> m (Decl Term)
-elabDecl sd@(STypeDecl p name ty) = TypeDecl p name <$> elabType sd
-elabDecl sd@(SDecl p False v []  ty body) = Decl p v (elabType ty) <$> elab body
-elabDecl sd@(SDecl p False f bs rty body) =
-  Decl p f (buildFunTy (expandBinders bs) (elabType rty) ) <$> elab (SLam p bs body)
-elabDecl sd@(SDecl p True  f bs rty body) = case expandBinders bs of
+elabDecl (SDecl p False v []  ty body) = Decl p v <$> elabTy p ty <*> elab body
+elabDecl (SDecl p False f bs rty body) =
+  Decl p f <$> elabTy p (buildFunTy (expandBinders bs) rty) <*> elab (SLam p bs body)
+elabDecl (SDecl p True  f bs rty body) = case expandBinders bs of
   [] -> failPosFD4 p "let rec requiere al menos un argumento"
   [(x,xty)] ->
-    let fty = FunTy xty rty
-    in  Decl p f (elabType fty) <$> elab (SFix p (f,fty) [([x],xty)] body)
+    let fty = SFunTy xty rty
+    in  Decl p f <$> elabTy p fty <*> elab (SFix p (f,fty) [([x],xty)] body)
   (x,xty):rest ->
     elabDecl (SDecl p True f [single (x,xty)] (buildFunTy rest rty)
                     (SLam p (map single rest) body))
+elabDecl (STypeDecl p _ _) = failPosFD4 p "elabDecl: una declaración de tipo no deberia llegar aca"

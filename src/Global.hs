@@ -12,7 +12,7 @@ module Global where
 import Lang
 
 data GlEnv = GlEnv {glb     :: [Decl TTerm]
-                      ,nameMap :: [(Name, STy)]}
+                      ,nameMap :: [(Name, Ty)]} -- nameMap guarda tipos ya expandidos
 
 -- ^ Entorno de tipado de declaraciones globales
 tyEnv :: GlEnv ->  [(Name,Ty)]

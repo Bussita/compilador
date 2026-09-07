@@ -23,7 +23,7 @@ import Global
 import Errors
 import Lang
 import Parse ( P, program, runP )
-import Elab ( elabDecl )
+import Elab ( elabDecl, elabTy )
 import Eval ( eval )
 import PPrint ( ppDecl )
 import MonadFD4
@@ -88,11 +88,14 @@ evalDecl (Decl p x ty e) = do
     return (Decl p x ty e')
 
 handleDecl ::  MonadFD4 m => SDecl -> m ()
-handleDecl d@(STypeDecl p name ty) = do
-                                    _ <- addSyn d
-                                    td <- elabDecl d >>= tcDecl
-                                    addLetDecl td
-handleDecl d = do
+handleDecl d@(STypeDecl p name ty) = 
+  if name == "Nat" || name == "Unit" then
+    failPosFD4 p ("No se puede redefinir el tipo " ++ name)
+  else
+  do
+    realType <- translateType ty
+    _ <- addSyn name realType
+handleDecl d@(SDecl p isRec name bs sty body) = do
         m <- getMode
         case m of
           Typecheck -> do

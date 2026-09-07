@@ -101,16 +101,11 @@ catchErrors c = catchError (Just <$> c)
                               >> return Nothing)
 
 -- Actualización para sinónimo de tipos.
-addSyn :: MonadFD4 m => SDecl -> m ()
-addSyn sd@(STypeDecl _ _ _) = modify (\s -> s { nameMap = [(sdeclName sd, sdeclTy sd)] ++ nameMap s })
+addSyn :: MonadFD4 m => Name -> Ty -> m ()
+addSyn name ty = modify (\s -> s { nameMap = (name, ty) : nameMap s })
 
-lookupSyn :: MonadFD4 m => Name -> m (Maybe STy)
-lookupSyn name = do
-            s <- get
-            case lookup name (nameMap s) of
-               Just (CustomType name2) -> lookupSyn name2
-               Just sty                -> return (Just sty)
-               Nothing                 -> return Nothing
+lookupSyn :: MonadFD4 m => Name -> m (Maybe Ty)
+lookupSyn name = gets (lookup name . nameMap)
 
 ----
 -- Importante, no eta-expandir porque GHC no hace una
