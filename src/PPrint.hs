@@ -26,6 +26,7 @@ import Prettyprinter.Render.Terminal
   ( renderStrict, italicized, color, colorDull, Color (..), AnsiStyle )
 import Prettyprinter
     ( (<+>),
+      align,
       annotate,
       defaultLayoutOptions,
       layoutPretty,
@@ -146,17 +147,14 @@ ppName :: Name -> String
 ppName = id
 
 -- | Pretty printer para tipos (Doc)
-ty2doc :: Ty -> Doc AnsiStyle
-ty2doc NatTy     = typeColor (pretty "Nat")
-ty2doc UnitTy    = typeColor (pretty "Unit")
-ty2doc (FunTy x@(FunTy _ _) y) = sep [parens (ty2doc x), typeOpColor (pretty "->"),ty2doc y]
-ty2doc (FunTy x y) = sep [ty2doc x, typeOpColor (pretty "->"),ty2doc y] 
-ty2doc (TupleTy x@(TupleTy _ _) y) = sep [parens (ty2doc x), typeOpColor (pretty "*"),ty2doc y]
-ty2doc (TupleTy x@(FunTy _ _) y) = sep [parens (ty2doc x), typeOpColor (pretty "*"),ty2doc y]
-ty2doc (TupleTy x y) = sep [ty2doc x, typeOpColor (pretty "*"),ty2doc y]
+ty2doc :: Int -> Ty -> Doc AnsiStyle
+ty2doc _ NatTy         = typeColor (pretty "Nat")
+ty2doc _ UnitTy        = typeColor (pretty "Unit")
+ty2doc p (FunTy x y)   = parenIf (p > 0) $ sep [ty2doc 1 x, typeOpColor (pretty "->"), ty2doc 0 y]
+ty2doc p (TupleTy x y) = parenIf (p > 1) $ sep [ty2doc 2 x, typeOpColor (pretty "*"),  ty2doc 1 y]
 -- | Pretty printer para tipos (String)
 ppTy :: Ty -> String
-ppTy = render . ty2doc
+ppTy = render . (ty2doc 0)
 
 c2doc :: Const -> Doc AnsiStyle
 c2doc (CNat n) = constColor (pretty (show n))
@@ -178,88 +176,84 @@ parenIf _ = id
 -- t2doc at t :: Doc
 -- at: debe ser un átomo
 -- | Pretty printing de términos (Doc)
-t2doc :: Bool     -- Debe ser un átomo? 
-      -> STermTy    -- término a mostrar
-      -> Doc AnsiStyle
--- Uncomment to use the Show instance for STerm
-{- t2doc at x = text (show x) -}
-t2doc _at (SV _ x) = name2doc x
-t2doc _at (SConst _ c) = c2doc c
-t2doc at (SLam _ bs t) =
-  parenIf at $
+t2doc :: Int -> STermTy -> Doc AnsiStyle
+t2doc _ (SV _ x) = name2doc x
+t2doc _ (SConst _ c) = c2doc c
+t2doc p (SLam _ bs t) =
+  parenIf (p > 0) $
   sep [sep ([ keywordColor (pretty "fun") ]
             ++ map multibinding2doc bs
             ++ [ opColor(pretty "->") ])
-      , nest 2 (t2doc False t)]
+      , nest 2 (t2doc 0 t)]
 
-t2doc at t@(SApp _ _ _) =
+t2doc p t@(SApp _ _ _) =
   let (h, ts) = collectApp t in
-  parenIf at $
-  t2doc True h <+> sep (map (t2doc True) ts)
+  parenIf (p > 2) $
+  t2doc 2 h <+> sep (map (t2doc 3) ts)
 
-t2doc at (SFix _ (f,fty) bs m) =
-  parenIf at $
+t2doc p (SFix _ (f,fty) bs m) =
+  parenIf (p > 0) $
   sep [ sep ([ keywordColor (pretty "fix")
              , binding2doc (f, fty) ]
              ++ map multibinding2doc bs
              ++ [ opColor (pretty "->") ])
-      , nest 2 (t2doc False m)
+      , nest 2 (t2doc 0 m)
       ]
-t2doc at (SIfZ _ c t e) =
-  parenIf at $
-  sep [keywordColor (pretty "ifz"), nest 2 (t2doc False c)
-     , keywordColor (pretty "then"), nest 2 (t2doc False t)
-     , keywordColor (pretty "else"), nest 2 (t2doc False e) ]
+t2doc p (SIfZ _ c t e) =
+  parenIf (p > 0) $
+  sep [keywordColor (pretty "ifz"), nest 2 (t2doc 0 c)
+     , keywordColor (pretty "then"), nest 2 (t2doc 0 t)
+     , keywordColor (pretty "else"), nest 2 (t2doc 0 e) ]
 
-t2doc at (SPrint _ str Nothing) =
-  parenIf at $
+t2doc p (SPrint _ str Nothing) =
+  parenIf (p > 1) $
   sep [keywordColor (pretty "print"), pretty (show str)]
 
-t2doc at (SPrint _ str (Just t)) =
-  parenIf at $
-  sep [keywordColor (pretty "print"), pretty (show str), t2doc True t]
+t2doc p (SPrint _ str (Just t)) =
+  parenIf (p > 1) $
+  sep [keywordColor (pretty "print"), pretty (show str), t2doc 3 t]
 
-t2doc at (SLet _ isRec (v,ty) bs t t') =
-  parenIf at $
+t2doc p (SLet _ isRec (v,ty) bs t t') =
+  parenIf (p > 0) $
   sep [
     sep ([keywordColor (pretty "let")]
        ++ [keywordColor (pretty "rec") | isRec]
        ++ letBinding2doc (v,ty) bs
        ++ [opColor (pretty "=") ])
-  , nest 2 (t2doc False t)
+  , nest 2 (t2doc 0 t)
   , keywordColor (pretty "in")
-  , nest 2 (t2doc False t') ]
+  , nest 2 (t2doc 0 t') ]
 
-t2doc at (STuple _ t u) =
-  parenIf at $ sep [pretty "(", t2doc False t, pretty ",", t2doc False u, pretty ")"]
+t2doc _ (STuple _ t u) =
+  parens (align (sep [t2doc 0 t <> pretty ",", t2doc 0 u]))
+
+t2doc p (SBinaryOp _ o a b) =
+  parenIf (p > 1) $
+  t2doc 1 a <+> binary2doc o <+> t2doc 2 b
+
+t2doc p (SUnaryOp _ o a) =
+  parenIf (p > 2) $
+  unary2doc o <+> t2doc 3 a
   
-t2doc at (SBinaryOp _ o a b) =
-  parenIf at $
-  t2doc True a <+> binary2doc o <+> t2doc True b
-
-t2doc at (SUnaryOp _ o a) =
-  parenIf at $
-  unary2doc o <+> t2doc True a
-
 unary2doc :: UnaryOp -> Doc AnsiStyle
 unary2doc Fst = opColor (pretty "fst")
 unary2doc Snd = opColor (pretty "snd")
 
 binding2doc :: (Name, Ty) -> Doc AnsiStyle
 binding2doc (x, ty) =
-  parens (sep [name2doc x, pretty ":", ty2doc ty])
+  parens (sep [name2doc x, pretty ":", ty2doc 0 ty])
 
 -- | Un multibinder: (x y z : τ)
 multibinding2doc :: ([Name], Ty) -> Doc AnsiStyle
 multibinding2doc (xs, ty) =
-  parens (sep (map name2doc xs ++ [pretty ":", ty2doc ty]))
+  parens (sep (map name2doc xs ++ [pretty ":", ty2doc 0 ty]))
 
 -- | La cabeza de un let: la forma núcleo @(x : τ)@ si no hay binders,
 -- o @f (x y : σ) : τ@ si los hay.
 letBinding2doc :: (Name, Ty) -> [([Name], Ty)] -> [Doc AnsiStyle]
 letBinding2doc (v, ty) [] = [binding2doc (v, ty)]
 letBinding2doc (v, ty) bs =
-  [name2doc v] ++ map multibinding2doc bs ++ [pretty ":", ty2doc ty]
+  [name2doc v] ++ map multibinding2doc bs ++ [pretty ":", ty2doc 0 ty]
 
 -- | Pretty printing de términos (String)
 pp :: MonadFD4 m => TTerm -> m String
@@ -267,7 +261,7 @@ pp :: MonadFD4 m => TTerm -> m String
 {- pp = show -}
 pp t = do
        gdecl <- gets glb
-       return (render . t2doc False $ openAll fst (map declName gdecl) t)
+       return (render . t2doc 0 $ openAll fst (map declName gdecl) t)
 
 render :: Doc AnsiStyle -> String
 render = unpack . renderStrict . layoutPretty defaultLayoutOptions
@@ -284,7 +278,7 @@ ppDecl (Decl _ x ty t) = do
                         ++ [defColor (pretty "rec") | isRec]
                         ++ [name2doc x]
                         ++ map multibinding2doc bs
-                        ++ [pretty ":", ty2doc rty, defColor (pretty "=")])
-                   <+> nest 2 (t2doc False def))
+                        ++ [pretty ":", ty2doc 0 rty, defColor (pretty "=")])
+                   <+> nest 2 (t2doc 0 def))
                          
 
