@@ -42,13 +42,22 @@ GOOD := $(filter-out $(EXCLUIDOS),$(GOOD))
 
 # Buscamos el ejecutable que genera cabal porque correr esto es más rápido
 # que correr 'cabal run'. También nos sirve para marcar la dependencia, y
-# no volver a correr los tests si el compilador no cambió. Usamos list-bin
-# (y no 'cabal exec whereis') porque lee el plan de dist-newstyle sin
-# resolver dependencias, así no hace falta el índice de Hackage (en el CI
-# el job de test recibe dist-newstyle como artefacto, pero puede no tener
-# la cache de cabal).
-EXE	:= $(shell cabal list-bin compiladores2026 2>/dev/null)
-ifeq ($(EXE),)
+# no volver a correr los tests si el compilador no cambió.
+#
+# Preguntarle a cabal (list-bin) es lo correcto cuando cabal está entero,
+# pero en el CI el job de test recibe dist-newstyle como artefacto y puede
+# no tener el índice de Hackage (la cache del runner es best-effort); ahí
+# cabal 3.14 quiere re-resolver dependencias y falla, y encima ensucia
+# stdout la primera vez que corre ("Writing default configuration ...").
+# Por eso: lastword para quedarnos con la última palabra de la salida,
+# wildcard para exigir que sea un archivo existente, y si cabal no dio un
+# ejecutable, lo buscamos directamente dentro de dist-newstyle (el más
+# reciente, por si hay builds de varios GHC).
+EXE	:= $(lastword $(shell cabal list-bin -v0 compiladores2026 2>/dev/null))
+ifeq ($(wildcard $(EXE)),)
+EXE	:= $(shell find dist-newstyle -type f -path '*/x/compiladores2026/build/compiladores2026/compiladores2026' 2>/dev/null | xargs ls -t 2>/dev/null | head -1)
+endif
+ifeq ($(wildcard $(EXE)),)
 $(error No se encontró el ejecutable del compilador; ¿está compilado? (cabal build))
 endif
 VM	:= ./vm/macc
