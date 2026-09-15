@@ -1,0 +1,10 @@
+# Una declaración global polimórfica usada a tipos distintos en decls
+# posteriores: Nat, Unit y función. Cubre la instanciación de esquemas
+# del entorno global (no solo dentro de un mismo término).
+
+let id = fun (x) -> x
+
+let n = print "n = " (id 7)
+let u = id ()
+let f = id id
+let m = print "m = " (f 8)

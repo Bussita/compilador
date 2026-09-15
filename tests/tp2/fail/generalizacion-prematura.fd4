@@ -1,0 +1,8 @@
+# LA trampa de W: gen debe hacerse sobre S₁(Γ), con las restricciones del
+# rhs ya resueltas. El tipo de y = f x es una fresca β que NO aparece
+# textualmente en Γ = {f : φ, x : χ}; recién al aplicar S₁ (que aprendió
+# φ = χ -> β) se ve que β está conectada al entorno. Una implementación
+# que generaliza con gen(Γ, β) acepta este programa, que es insano: un
+# mismo valor y usado como Nat -> _ y como Unit -> _.
+
+let bad = fun (f) (x) -> let y = f x in (y 0, y ())

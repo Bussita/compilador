@@ -71,6 +71,7 @@ openAll gp ns (Fix p f fty x xty t) =
        t'           -> SFix (gp p) (f',fty) [([x'],xty)] t'
 openAll gp ns (IfZ p c t e) = SIfZ (gp p) (openAll gp ns c) (openAll gp ns t) (openAll gp ns e)
 openAll gp ns (Print p str t) = SPrint (gp p) str (Just (openAll gp ns t))
+openAll gp ns (UnaryOp p op t) = SUnaryOp (gp p) op (openAll gp ns t)
 openAll gp ns (BinaryOp p op t u) = SBinaryOp (gp p) op (openAll gp ns t) (openAll gp ns u)
 openAll gp ns (Let p v ty m n) =
     let v'= freshen ns v
@@ -78,7 +79,7 @@ openAll gp ns (Let p v ty m n) =
     in  case resugarDef gp (v':ns) v' ty m of
           Just (isRec, bs, rty, def) -> SLet (gp p) isRec (v',rty) bs def body
           Nothing -> SLet (gp p) False (v',ty) [] (openAll gp ns m) body
-
+openAll gp ns (Tuple p t u) = STuple (gp p) (openAll gp ns t) (openAll gp ns u)
 -- | Agrega un binder al frente de una lista de binders, fusionándolo con el
 -- primer grupo si comparten el tipo: @(x:Nat) (y z:Nat)@ pasa a @(x y z:Nat)@.
 mergeBinders :: ([Name],Ty) -> [([Name],Ty)] -> [([Name],Ty)]
@@ -145,15 +146,19 @@ ppName = id
 -- | Pretty printer para tipos (Doc)
 ty2doc :: Ty -> Doc AnsiStyle
 ty2doc NatTy     = typeColor (pretty "Nat")
+ty2doc UnitTy    = typeColor (pretty "Unit")
 ty2doc (FunTy x@(FunTy _ _) y) = sep [parens (ty2doc x), typeOpColor (pretty "->"),ty2doc y]
 ty2doc (FunTy x y) = sep [ty2doc x, typeOpColor (pretty "->"),ty2doc y] 
-
+ty2doc (TupleTy x@(TupleTy _ _) y) = sep [parens (ty2doc x), typeOpColor (pretty "*"),ty2doc y]
+ty2doc (TupleTy x@(FunTy _ _) y) = sep [parens (ty2doc x), typeOpColor (pretty "*"),ty2doc y]
+ty2doc (TupleTy x y) = sep [ty2doc x, typeOpColor (pretty "*"),ty2doc y]
 -- | Pretty printer para tipos (String)
 ppTy :: Ty -> String
 ppTy = render . ty2doc
 
 c2doc :: Const -> Doc AnsiStyle
 c2doc (CNat n) = constColor (pretty (show n))
+c2doc CUnit    = constColor (pretty "()")
 
 binary2doc :: BinaryOp -> Doc AnsiStyle
 binary2doc Add = opColor (pretty "+")
@@ -223,9 +228,20 @@ t2doc at (SLet _ isRec (v,ty) bs t t') =
   , keywordColor (pretty "in")
   , nest 2 (t2doc False t') ]
 
+t2doc at (STuple _ t u) =
+  parenIf at $ sep [pretty "(", t2doc False t, pretty ",", t2doc False u, pretty ")"]
+  
 t2doc at (SBinaryOp _ o a b) =
   parenIf at $
   t2doc True a <+> binary2doc o <+> t2doc True b
+
+t2doc at (SUnaryOp _ o a) =
+  parenIf at $
+  unary2doc o <+> t2doc True a
+
+unary2doc :: UnaryOp -> Doc AnsiStyle
+unary2doc Fst = opColor (pretty "fst")
+unary2doc Snd = opColor (pretty "snd")
 
 binding2doc :: (Name, Ty) -> Doc AnsiStyle
 binding2doc (x, ty) =

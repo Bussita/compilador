@@ -1,0 +1,14 @@
+# Las anotaciones siguen valiendo y conviven con la inferencia: una
+# función anotada queda monomórfica, y una anotación parcial fija solo su
+# parte (el resto se infiere). También cubre que la anotación del binder
+# de un let interno restrinja su cuerpo.
+
+let f : Nat -> Nat = fun (x) -> x
+let a = print "a = " (f 5)
+
+let g (x : Nat) = (x, x)
+let b = print "b = " (snd (g 3))
+
+let c : Nat =
+  let (h : Nat -> Nat) = fun (y) -> y + 1 in
+  print "c = " (h 9)

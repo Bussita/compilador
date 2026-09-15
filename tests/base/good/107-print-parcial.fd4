@@ -1,8 +1,8 @@
 # print parcialmente aplicado guardado en un global y aplicado después, y
-# print "pelado" (sin etiqueta) pasado como argumento funcional (g print).
+# print "pelado" (sin etiqueta) pasado como argumento funcional (g (print)).
 
 let p : Nat -> Nat = print "res: "
 let f (x : Nat) : Nat = x + 1
 let _ : Nat = p (f 20)
 let g (h : Nat -> Nat) : Nat = h 7
-let c : Nat = g print
+let c : Nat = g (print)

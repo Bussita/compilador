@@ -1,0 +1,10 @@
+# let rec de dos argumentos, ninguno anotado, con estado en un par:
+# fibonacci iterativo. Cubre el desugaring multi-argumento del let rec
+# (reescritura al caso de un argumento) con frescas, y la inferencia de
+# un tipo producto para un binder sin anotar.
+
+let rec fib (n) (p) =
+  ifz n then fst p
+  else fib (n - 1) (snd p, fst p + snd p)
+
+let out = print "fib 10 = " (fib 10 (0, 1))

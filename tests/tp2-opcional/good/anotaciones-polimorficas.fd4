@@ -1,0 +1,13 @@
+# Anotaciones con variables de tipo al estilo SML: las funciones quedan
+# con el esquema declarado (id : forall a. a -> a, etc.) y se usan a más
+# de un tipo. Cubre la sintaxis 'a en binders y en tipos de retorno, y que
+# la generalización cuantifique las rígidas.
+
+let id (x : 'a) : 'a = x
+let const1 (x : 'a) (y : 'b) : 'a = x
+let apl (f : 'a -> 'b) (x : 'a) : 'b = f x
+
+let a = print "a = " (id 5)
+let b = print "b = " (const1 2 ())
+let c = print "c = " (apl (fun (n) -> n + 1) 41)
+let d = print "d = " (snd (id (1, 7)))

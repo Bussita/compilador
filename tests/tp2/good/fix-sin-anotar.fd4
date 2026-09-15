@@ -1,0 +1,6 @@
+# fix con el binder de la propia función y el del argumento sin anotar:
+# fix (f) (x) -> ... La restricción fty ≐ xty -> β debe generarse con una
+# fresca para el codominio.
+
+let cuenta = fix (f) (n) -> ifz n then 0 else 1 + f (n - 1)
+let out = print "cuenta 4 = " (cuenta 4)

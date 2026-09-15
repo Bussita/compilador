@@ -1,0 +1,10 @@
+# Todas las formas del let interno sin anotación: la azucarada `let x =`,
+# la núcleo `let (x) =`, y la de función `let f (x) = ...` con y sin tipo
+# de retorno. Cubre el parser de letHead con anotaciones opcionales.
+
+let out : Nat =
+  let a = 10 in
+  let (b) = a + 1 in
+  let f (x) = x + b in
+  let g (x) : Nat = f x in
+  print "g a = " (g a)

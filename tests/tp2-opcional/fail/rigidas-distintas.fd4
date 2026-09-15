@@ -1,0 +1,5 @@
+# Dos rígidas distintas no unifican entre sí: las ramas del ifz fuerzan
+# 'a = 'b y debe rechazarse. Si se aceptara, el esquema mentiría (diría
+# forall a b pero ambas serían el mismo tipo).
+
+let mal (x : 'a) (y : 'b) = ifz 0 then x else y

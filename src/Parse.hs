@@ -36,8 +36,8 @@ langDef :: LanguageDef u
 langDef = emptyDef {
          commentLine    = "#",
          reservedNames = ["let", "rec","fun", "fix", "then", "else","in",
-                           "ifz", "print","Nat","type"],
-         reservedOpNames = ["->",":","=","+","-"]
+                           "ifz", "print","Nat","type", "Unit","fst","snd"],
+         reservedOpNames = ["->",":","=","+","-", "*"]
         }
 
 whiteSpace :: P ()
@@ -83,18 +83,27 @@ getPos = do pos <- getPosition
 
 tyatom :: P Ty
 tyatom = (reserved "Nat" >> return NatTy)
+         <|> (reserved "Unit" >> return UnitTy)
          <|> parens typeP
+
+tyFactor :: P Ty
+tyFactor = try (do
+            x <- tyatom
+            reservedOp "*"
+            y <- tyFactor
+            return (TupleTy x y))
+            <|> tyatom
 
 typeP :: P Ty
 typeP = try (do 
-          x <- tyatom
+          x <- tyFactor
           reservedOp "->"
           y <- typeP
           return (FunTy x y))
-      <|> tyatom
+      <|> tyFactor
           
 const :: P Const
-const = CNat <$> num
+const = CNat <$> num 
 
 -- El argumento es opcional: un @print "msg"@ sin aplicar es azúcar para
 -- @fun (x:Nat) -> print "msg" x@ (se η-expande en la elaboración).
@@ -110,17 +119,21 @@ binary :: String -> BinaryOp -> Assoc -> Operator String () Identity STerm
 binary s f = Ex.Infix (reservedOp s >> return (SBinaryOp NoPos f))
 
 table :: [[Operator String () Identity STerm]]
-table = [[binary "+" Add Ex.AssocLeft,
+table = [ [binary "+" Add Ex.AssocLeft,
           binary "-" Sub Ex.AssocLeft]]
 
 expr :: P STerm
 expr = Ex.buildExpressionParser table tm
 
 atom :: P STerm
-atom =     (flip SConst <$> const <*> getPos)
+atom = (flip SConst <$> const <*> getPos)
        <|> flip SV <$> var <*> getPos
-       <|> parens expr
-       <|> printOp
+       <|> parens parensOptions
+
+
+atom' :: P STerm
+atom' = unaryOp    
+        <|> atom
 
 -- parsea un par (variable : tipo)
 binding :: P (Name, Ty)
@@ -152,8 +165,8 @@ lam = do i <- getPos
 -- Nota el parser app también parsea un solo atom.
 app :: P STerm
 app = do i <- getPos
-         f <- atom
-         args <- many atom
+         f <- atom'
+         args <- many atom'
          return (foldl (SApp i) f args)
 
 ifz :: P STerm
@@ -203,6 +216,34 @@ letexp = do
   reserved "in"
   body <- expr
   return (SLet i isRec vty bs def body)
+
+unaryOp :: P STerm
+unaryOp = parseFst <|> parseSnd
+
+parseFst :: P STerm
+parseFst = do
+  i <- getPos
+  reserved "fst"
+  t <- atom
+  return (SUnaryOp i Fst t)
+
+parseSnd :: P STerm
+parseSnd = do
+  i <- getPos
+  reserved "snd"
+  t <- atom
+  return (SUnaryOp i Snd t)
+
+tupleBody :: P STerm
+tupleBody = do
+  i<-getPos
+  t1 <- expr
+  _ <- Tok.symbol lexer ","
+  t2 <- expr
+  return (STuple i t1 t2)
+
+parensOptions :: P STerm
+parensOptions = (try tupleBody <|> expr) <|> (flip SConst <$> (return CUnit) <*> getPos)
 
 -- | Parser de términos
 tm :: P STerm

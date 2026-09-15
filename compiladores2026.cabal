@@ -47,6 +47,7 @@ executable compiladores2026
           base >=4.7
         , binary
         , bytestring
+        , containers
         , exceptions
         , extra
         , filepath

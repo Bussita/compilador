@@ -1,0 +1,6 @@
+# El parámetro de un fun NO se generaliza: sus usos comparten un mismo
+# tipo monomórfico. Contraste directo con good/let-interno-generaliza.fd4,
+# donde el mismo cuerpo tipa porque f viene de un let. Es el ejemplo de la
+# sección "Para pensar" del apunte.
+
+let bad = fun (f) -> (f 0, f f)

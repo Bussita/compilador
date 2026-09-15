@@ -1,0 +1,9 @@
+# La parte expresiva que las anotaciones cerradas no tienen: repetir una
+# misma variable rígida obliga a compartir tipo. En par, x e y quedan del
+# mismo tipo (sin anotación cada uno recibiría su propia fresca, ver
+# tp2/binders-sin-anotar.fd4); el esquema es forall a. a -> a -> a * a.
+
+let par (x : 'a) (y : 'a) = (x, y)
+
+let a = print "a = " (fst (par 1 2))
+let b = print "b = " (fst (fst (par (3, ()) (4, ()))))

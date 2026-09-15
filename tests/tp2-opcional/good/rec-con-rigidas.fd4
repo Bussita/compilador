@@ -1,0 +1,9 @@
+# Rígidas a través de fix: la recursión sigue siendo monomórfica en 'a
+# dentro del cuerpo, pero la declaración generaliza y iter se usa a dos
+# tipos distintos.
+
+let rec iter (f : 'a -> 'a) (n : Nat) (x : 'a) : 'a =
+  ifz n then x else iter f (n - 1) (f x)
+
+let a = print "a = " (iter (fun (m) -> m + 2) 3 10)
+let b = print "b = " (fst (iter (fun (p : Nat * Nat) -> (fst p + 1, snd p)) 5 (0, 0)))

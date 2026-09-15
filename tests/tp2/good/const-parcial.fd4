@@ -1,0 +1,10 @@
+# La constante K = fun x y -> x, inferida (forall a b. a -> b -> a) y
+# aplicada parcialmente: la clausura resultante recuerda el primer
+# argumento y el segundo se instancia a tipos distintos.
+
+let k = fun (x) (y) -> x
+let siempre5 = k 5
+
+let a = print "a = " (siempre5 9)
+let b = print "b = " (siempre5 ())
+let c = print "c = " (k 1 (2, 3))
