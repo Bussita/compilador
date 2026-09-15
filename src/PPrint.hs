@@ -234,15 +234,6 @@ t2doc p (SBinaryOp _ o a b) =
 t2doc p (SUnaryOp _ o a) =
   parenIf (p > 2) $
   unary2doc o <+> t2doc 3 a
-  
-unary2doc :: UnaryOp -> Doc AnsiStyle
-unary2doc Fst = opColor (pretty "fst")
-unary2doc Snd = opColor (pretty "snd")
-
-t2doc at (SUnaryOp _ o a) =
-  parenIf at $
-  unary2doc o <+> t2doc True a
-
 unary2doc :: UnaryOp -> Doc AnsiStyle
 unary2doc Fst = opColor (pretty "fst")
 unary2doc Snd = opColor (pretty "snd")
