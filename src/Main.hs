@@ -23,7 +23,7 @@ import Global
 import Errors
 import Lang
 import Parse ( P, program, runP )
-import Elab ( elabDecl )
+import Elab ( elabDecl, elabTy )
 import Eval ( eval )
 import PPrint ( ppDecl )
 import MonadFD4
@@ -88,18 +88,29 @@ evalDecl (Decl p x ty e) = do
     return (Decl p x ty e')
 
 handleDecl ::  MonadFD4 m => SDecl -> m ()
+handleDecl (STypeDecl p name ty)
+  | name == "Nat" || name == "Unit" =
+    failPosFD4 p ("No se puede redefinir el tipo " ++ name)
+  | otherwise = do
+      msyn <- lookupSyn name
+      case msyn of
+        Just _  -> failPosFD4 p ("El sinónimo de tipo " ++ name ++ " ya está declarado")
+        Nothing -> do
+          ty' <- elabTy p ty
+          addSyn name ty'
+          
 handleDecl d = do
         m <- getMode
         case m of
           Typecheck -> do
               td <- typecheckDecl d
-              addDecl td
+              addLetDecl td
               ppterm <- ppDecl td
               printFD4 ppterm
           Eval -> do
               td <- typecheckDecl d
               ed <- evalDecl td
-              addDecl ed
+              addLetDecl ed
 
       where
         typecheckDecl :: MonadFD4 m => SDecl -> m (Decl TTerm)
