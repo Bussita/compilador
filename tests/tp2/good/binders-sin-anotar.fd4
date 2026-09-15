@@ -1,0 +1,11 @@
+# Binders sin anotar en todas sus formas. La parte importante: en un grupo
+# (x y) sin anotación cada nombre recibe SU PROPIA variable fresca. Una
+# implementación que comparte una fresca por grupo forzaría x e y al mismo
+# tipo, y `par 1 ()` dejaría de tipar.
+
+let par = fun (x y) -> (x, y)
+let a = print "a = " (fst (par 1 ()))
+
+# Mezcla de binders anotados y sin anotar en el mismo fun.
+let suma3 = fun (x) (y : Nat) (z) -> x + y + z
+let b = print "b = " (suma3 1 2 3)

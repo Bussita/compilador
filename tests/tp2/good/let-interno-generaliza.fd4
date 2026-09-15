@@ -1,0 +1,7 @@
+# El let interno también generaliza (no solo las declaraciones): f se usa
+# a Nat y aplicada a sí misma dentro del mismo cuerpo. Es el ejemplo de la
+# sección "Para pensar" del apunte; con un fun en lugar del let no tipa
+# (ver fail/lambda-no-generaliza.fd4).
+
+let r = let f = fun (x) -> x in (f 0, f f)
+let out = print "fst r = " (fst r)

@@ -1,0 +1,7 @@
+# El cuerpo recursivo fija el tipo del argumento en Nat (por el ifz y la
+# resta); la generalización posterior no cuantifica nada. Usarla con Unit
+# debe fallar: verifica que la inferencia del let rec realmente propaga
+# las restricciones del cuerpo al esquema final.
+
+let rec f (x) = ifz x then 0 else f (x - 1)
+let a = f ()

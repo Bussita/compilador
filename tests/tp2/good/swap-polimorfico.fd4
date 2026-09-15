@@ -1,0 +1,9 @@
+# Proyecciones sobre un argumento cuyo tipo es todavía una variable:
+# T-Fst/T-Snd deben generar la restricción τ ≐ α × β con frescas (no
+# exigir que el tipo sea sintácticamente un producto). swap queda
+# forall a b. a * b -> b * a y se usa a dos instancias.
+
+let swap = fun (p) -> (snd p, fst p)
+
+let a = print "a = " (fst (swap (1, 2)))
+let b = print "b = " (fst (swap ((), 3)))

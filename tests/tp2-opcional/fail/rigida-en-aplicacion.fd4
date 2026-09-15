@@ -1,0 +1,6 @@
+# El alcance de una rígida es la declaración entera: aplicar la función
+# anotada dentro de la misma declaración exige 'a = Nat y debe rechazarse
+# (como en SML: val mal = (fn (x : 'a) => x) 5 no tipa). La generalización
+# ocurre recién en el borde de la declaración, no en cada lambda.
+
+let mal = (fun (x : 'a) -> x) 5

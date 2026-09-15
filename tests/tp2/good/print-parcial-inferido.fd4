@@ -1,0 +1,6 @@
+# print sin aplicar en una decl sin anotar: la η-expansión de la
+# elaboración produce fun (x:Nat) -> print ... x, y la inferencia le da
+# Nat -> Nat a la decl. Regresión para la interacción azúcar/inferencia.
+
+let etiqueta = print "valor: "
+let out = etiqueta (etiqueta 4)

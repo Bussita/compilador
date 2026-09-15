@@ -1,0 +1,7 @@
+# let rec sin ninguna anotación: el tipo del argumento y el de retorno se
+# infieren por unificación (recursión monomórfica). El desugaring a fix
+# tiene que fabricar el tipo de f con frescas y compartirlas entre el fix
+# y el binder del let.
+
+let rec suma (n) = ifz n then 0 else n + suma (n - 1)
+let out = print "suma 10 = " (suma 10)

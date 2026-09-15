@@ -1,0 +1,14 @@
+# Los esquemas del Ej. 1 del apunte, inferidos en vez de declarados:
+# apl : forall a b. (a -> b) -> a -> b
+# comp : forall a b c. (b -> c) -> (a -> b) -> a -> c
+# y usados a más de un tipo.
+
+let apl = fun (f) (x) -> f x
+let comp = fun (f) (g) (x) -> f (g x)
+
+let inc = fun (n : Nat) -> n + 1
+let dup = fun (n : Nat) -> n + n
+
+let a = print "a = " (apl inc 4)
+let b = print "b = " (comp inc dup 5)
+let c = print "c = " (apl (comp dup inc) 3)

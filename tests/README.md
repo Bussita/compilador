@@ -4,7 +4,8 @@
 tests/
 ├── base/    todo lo que se escribe con la sintaxis base — corre SIEMPRE
 ├── tp1/     tuplas y unit (TP1) — sintaxis nueva: `*`, `(t1, t2)`, `fst`, `snd`, `Unit`, `()`
-└── tp1-opcional/  sinónimos de tipos (ejercicio opcional del TP1) — sintaxis nueva: `type`
+├── tp1-opcional/  sinónimos de tipos (ejercicio opcional del TP1) — sintaxis nueva: `type`
+└── tp2/     inferencia de tipos H-M (TP2) — sintaxis nueva: anotaciones opcionales
     ├── good/  programas correctos, comparados contra su .fd4.out
     └── fail/  programas inválidos: el compilador DEBE rechazarlos
 ```

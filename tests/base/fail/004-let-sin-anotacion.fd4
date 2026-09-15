@@ -1,3 +1,11 @@
-# Las declaraciones top-level llevan tipo obligatorio.
+# Un let sin anotación de tipo no es un cheque en blanco: el cuerpo se
+# sigue tipando (acá, una función como operando de +).
+#
+# Nota histórica: hasta el TP2 este test exigía que TODA declaración sin
+# tipo (`let x = 5`) fuera rechazada, porque sin inferencia la anotación
+# era obligatoria. Con la inferencia esa expectativa se invirtió (ver
+# tests/tp2/good/decl-sin-anotar.fd4); el archivo conserva su número y su
+# tema para no renumerar la carpeta. Para un compilador sin inferencia
+# sigue siendo un fail válido: directamente no parsea.
 
-let x = 5
+let x = 5 + (fun (y : Nat) -> y)

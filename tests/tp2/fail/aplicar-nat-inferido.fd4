@@ -1,0 +1,5 @@
+# El binder está anotado con Nat y el cuerpo lo aplica como función: la
+# restricción Nat ≐ Nat -> β debe fallar con un error de tipos concretos
+# (no un occurs check), en la posición de la aplicación.
+
+let f (x : Nat) = x 3

@@ -1,0 +1,6 @@
+# Una variable rígida no puede instanciarse: x + 1 exige 'a = Nat y debe
+# rechazarse (en SML, fun mal (x : 'a) = x + 1 tampoco tipa). Una
+# implementación que trate 'a como metavariable flexible aceptaría esto
+# con tipo Nat -> Nat.
+
+let mal (x : 'a) = x + 1

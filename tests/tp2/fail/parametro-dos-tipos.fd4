@@ -1,0 +1,5 @@
+# Un parámetro de lambda usado a dos tipos incompatibles (Nat y Unit).
+# A diferencia de lambda-no-generaliza.fd4, acá ninguna restricción falla
+# por occurs check: falla la unificación Nat vs Unit a secas.
+
+let bad = fun (f) -> (f 0, f ())

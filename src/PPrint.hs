@@ -239,6 +239,14 @@ unary2doc :: UnaryOp -> Doc AnsiStyle
 unary2doc Fst = opColor (pretty "fst")
 unary2doc Snd = opColor (pretty "snd")
 
+t2doc at (SUnaryOp _ o a) =
+  parenIf at $
+  unary2doc o <+> t2doc True a
+
+unary2doc :: UnaryOp -> Doc AnsiStyle
+unary2doc Fst = opColor (pretty "fst")
+unary2doc Snd = opColor (pretty "snd")
+
 binding2doc :: (Name, Ty) -> Doc AnsiStyle
 binding2doc (x, ty) =
   parens (sep [name2doc x, pretty ":", ty2doc 0 ty])
