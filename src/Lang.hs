@@ -26,21 +26,21 @@ import           Data.List.Extra                ( nubSort )
 -- | AST de términos superficiales.
 --   Los ligadores se agrupan en multibinders: @(x y z : τ)@ se representa
 --   como @([x,y,z], τ)@. Un ligador simple @(x : τ)@ es el caso @([x], τ)@.
-data STm info ty var =
+data STm info mty var =
     SV info var
   | SConst info Const
-  | SLam info [([var], ty)] (STm info ty var)
-  | SApp info (STm info ty var) (STm info ty var)
-  | SPrint info String (Maybe (STm info ty var))
+  | SLam info [([var], mty)] (STm info mty var)
+  | SApp info (STm info mty var) (STm info mty var)
+  | SPrint info String (Maybe (STm info mty var))
     -- ^ 'Nothing' si el print no está aplicado: @print "msg"@ (se η-expande al elaborar)
-  | SBinaryOp info BinaryOp (STm info ty var) (STm info ty var)
-  | SFix info (var, ty) [([var], ty)] (STm info ty var)
-  | SIfZ info (STm info ty var) (STm info ty var) (STm info ty var)
-  | SLet info Bool (var, ty) [([var], ty)] (STm info ty var) (STm info ty var)
+  | SBinaryOp info BinaryOp (STm info mty var) (STm info mty var)
+  | SFix info (var, mty) [([var], mty)] (STm info mty var)
+  | SIfZ info (STm info mty var) (STm info mty var) (STm info mty var)
+  | SLet info Bool (var, mty) [([var], mty)] (STm info mty var) (STm info mty var)
     -- ^ @SLet i rec (f, τ) binders def cuerpo@. El Bool indica si es @let rec@.
     --   Si @binders@ no es vacío, τ es el tipo de *retorno*: @let f (x:σ) : τ = def in cuerpo@.
-  | SUnaryOp info UnaryOp (STm info ty var)
-  | STuple info (STm info ty var) (STm info ty var)
+  | SUnaryOp info UnaryOp (STm info mty var)
+  | STuple info (STm info mty var) (STm info mty var)
   deriving (Show, Functor)
 
 -- | AST de Tipos
@@ -49,11 +49,18 @@ data Ty =
     | UnitTy
     | FunTy Ty Ty
     | TupleTy Ty Ty
+    | TyVar Name
     deriving (Show,Eq)
+
+data TyScheme = Forall [Name] Ty
+  deriving (Show,Eq)
+
+monoTy :: Ty -> TyScheme
+monoTy = Forall []
 
 type Name = String
 
-type STerm = STm Pos Ty Name -- ^ 'STm' tiene 'Name's como variables ligadas y libres y globales, guarda posición  
+type STerm = STm Pos (Maybe Ty) Name -- ^ 'STm' tiene 'Name's como variables ligadas y libres y globales, guarda posición  
 
 data Const =  CNat Int | CUnit
   deriving Show
@@ -71,7 +78,7 @@ data SDecl = SDecl
   { sdeclPos     :: Pos
   , sdeclRec     :: Bool             -- ^ ¿es un @let rec@?
   , sdeclName    :: Name
-  , sdeclBinders :: [([Name], Ty)]   -- ^ multibinders (vacío si no es una función)
+  , sdeclBinders :: [([Name], Maybe Ty)]   -- ^ multibinders (vacío si no es una función)
   , sdeclTy      :: Ty               -- ^ tipo de retorno declarado
   , sdeclBody    :: STerm
   }
@@ -81,7 +88,7 @@ data SDecl = SDecl
 data Decl a = Decl
   { declPos  :: Pos
   , declName :: Name
-  , declTy   :: Ty
+  , declTy   :: TyScheme
   , declBody :: a
   }
   deriving (Show, Functor)
