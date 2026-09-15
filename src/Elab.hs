@@ -67,6 +67,12 @@ elab' env (SFix p (f,fty) bs t) = case expandBinders bs of
     in  Fix p f fty x xty . close2 f x <$> elab' (x:f:env) body
 
 elab' env (SIfZ p c t e) = IfZ p <$> elab' env c <*> elab' env t <*> elab' env e
+
+-- tuplas
+elab' env (STuple i t u) = Tuple i <$> elab' env t <*> elab' env u 
+
+-- Operadores unarios (por ahora solo Fst y Snd)
+elab' env (SUnaryOp i o t) = UnaryOp i o <$> elab' env t
 -- Operadores binarios
 elab' env (SBinaryOp i o t u) = BinaryOp i o <$> elab' env t <*> elab' env u
 -- Operador Print aplicado
@@ -76,6 +82,7 @@ elab' _ (SPrint i str Nothing) =
   return $ Lam i "x" NatTy (close "x" (Print i str (V i (Free "x"))))
 -- Aplicaciones generales
 elab' env (SApp p h a) = App p <$> elab' env h <*> elab' env a
+
 
 -- let (x:τ) = def in body  (forma núcleo)
 elab' env (SLet p False (v,vty) [] def body) =
