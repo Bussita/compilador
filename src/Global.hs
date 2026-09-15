@@ -12,12 +12,12 @@ module Global where
 import Lang
 
 data GlEnv = GlEnv {
-  glb :: [Decl TTerm]
+  glb :: [Decl TTerm],
   lastTyId :: Int --  contador de tipos para generar nombres de variables de tipo frescas
   }
 
 -- ^ Entorno de tipado de declaraciones globales
-tyEnv :: GlEnv ->  [(Name,Ty)]
+tyEnv :: GlEnv ->  [(Name,TyScheme)]
 tyEnv g = map (\d -> (declName d, declTy d)) (glb g)
 
 {-
