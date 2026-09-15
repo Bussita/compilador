@@ -1,0 +1,5 @@
+# Anotación parcial que contradice al cuerpo: el retorno declarado es
+# Unit pero el cuerpo es una suma (Nat). El binder sin anotar no debe
+# permitir que la mentira pase.
+
+let g (x) : Unit = x + 1

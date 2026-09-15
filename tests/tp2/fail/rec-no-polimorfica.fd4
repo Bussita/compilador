@@ -1,0 +1,6 @@
+# Recursión polimórfica: g se llama a sí misma con un argumento de tipo
+# estructuralmente más grande (α vs α * α). En H-M la recursión es
+# monomórfica y esto debe fallar (por occurs check); aceptarlo requeriría
+# recursión polimórfica, que vuelve la inferencia indecidible.
+
+let rec g (x) = g (x, x)

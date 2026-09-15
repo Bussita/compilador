@@ -1,0 +1,5 @@
+# Autoaplicación: x x requiere α = α -> β, sin solución finita. Debe
+# fallar por occurs check (y conviene que el error lo diga, no que el
+# inferidor se cuelgue construyendo un tipo infinito).
+
+let bad = fun (x) -> x x

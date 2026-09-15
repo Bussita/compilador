@@ -1,0 +1,8 @@
+# Declaraciones top-level sin anotación de tipo: antes de la inferencia
+# el ':' era obligatorio y esto ni parseaba. Cubre el parser de decls sin
+# tipo y la unificación de la fresca de la decl con el tipo inferido.
+
+let x = 2 + 3
+let y = x + x
+
+let out = print "y = " y

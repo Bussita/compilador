@@ -1,0 +1,5 @@
+# Las restricciones del ifz se propagan: la condición fuerza x : Nat y
+# las ramas deben unificar entre sí; x vs (x, x) es Nat vs Nat * Nat.
+# Verifica que la sustitución aprendida en la condición llega a las ramas.
+
+let bad = fun (x) -> ifz x then x else (x, x)

@@ -1,0 +1,7 @@
+# Una rígida que aparece solo en un let interno se generaliza ahí (como en
+# SML, donde el alcance implícito es la declaración de valor más chica que
+# la contiene): h queda polimórfica y se usa a dos tipos dentro del cuerpo.
+
+let d = print "d = "
+  (let (h : 'c -> 'c) = fun (y) -> y in
+   h 0 + fst (h (1, 2)))

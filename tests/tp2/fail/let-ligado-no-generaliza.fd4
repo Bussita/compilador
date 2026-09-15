@@ -1,0 +1,6 @@
+# gen no debe cuantificar variables libres en el entorno: y = x tiene el
+# tipo (variable) de x, que está ligado por el fun. Si la implementación
+# generaliza esa variable, y se instancia por separado en cada uso y este
+# programa tipa: sería un sistema inseguro.
+
+let bad = fun (x) -> let y = x in (y 0, y ())

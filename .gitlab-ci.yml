@@ -6,7 +6,7 @@
 # ni testing.mk
 
 default:
-  image: haskell:9.6
+  image: haskell:9.10.3
 
 # La pipeline se triggerea manualmente desde la web o automáticamente por
 # cambios asociados a una merge request, a la branch default (main) o un tag.

@@ -32,4 +32,5 @@ cuando se activa en `BACKENDS`.
 
 Programas que el compilador debe **rechazar**: errores de tipo, formas
 inválidas del let rec, la anotación top-level obligatoria,
-variables no ligadas. Ninguno lleva `.out`.
+variables no ligadas, aplicaciones de print sin parentizar.
+Ninguno lleva `.out`.

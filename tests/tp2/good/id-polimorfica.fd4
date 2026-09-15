@@ -1,0 +1,10 @@
+# let-polimorfismo básico: id se generaliza a forall a. a -> a y cada uso
+# se instancia con frescas nuevas. `id id` es el ejemplo completo del
+# apunte de H-M; si la instanciación no fuera fresca por uso, fallaría
+# por occurs check.
+
+let id = fun (x) -> x
+
+let a = print "a = " (id 5)
+let b = print "b = " ((id id) 6)
+let c = print "c = " (id id 7)

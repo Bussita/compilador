@@ -1,0 +1,5 @@
+# La anotación de retorno cerrada choca con el binder rígido: el cuerpo
+# tiene tipo 'a y el retorno declarado es Nat. Cubre que el chequeo del
+# tipo declarado de la declaración también respete la rigidez.
+
+let mal (x : 'a) : Nat = x
