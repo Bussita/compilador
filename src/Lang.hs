@@ -57,7 +57,15 @@ data Ty =
     | UnitTy
     | FunTy Ty Ty
     | TupleTy Ty Ty
+    | TyVar Name
     deriving (Show,Eq)
+
+data TyScheme = Forall [Name] Ty
+  deriving (Show,Eq)
+
+monoTy :: Ty -> TyScheme
+monoTy = Forall []
+
 
 type Name = String
 
