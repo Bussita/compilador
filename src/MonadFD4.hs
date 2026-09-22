@@ -75,6 +75,21 @@ printFD4 = liftIO . putStrLn
 addLetDecl :: MonadFD4 m => Decl TTerm -> m ()
 addLetDecl d = modify (\s -> s { glb = d : glb s })
 
+-- Incrementa un contador de tipos y devuelve un tipo nuevo
+freshTy :: MonadFD4 m => m Ty
+freshTy = do
+  s <- get
+  let newId = lastTyId s + 1
+  put s { lastTyId = newId }
+  return (TyVar ("?" ++ show newId))
+
+decrementFreshTypes :: MonadFD4 m => m ()
+decrementFreshTypes = do
+   s <- get
+   let newId = lastTyId s - 1
+   put s { lastTyId = newId }
+   return ()
+
 lookupDecl :: MonadFD4 m => Name -> m (Maybe TTerm)
 lookupDecl nm = do
      s <- get
@@ -84,7 +99,7 @@ lookupDecl nm = do
    where hasName :: Name -> Decl a -> Bool
          hasName nm (Decl { declName = nm' }) = nm == nm'
 
-lookupTy :: MonadFD4 m => Name -> m (Maybe Ty)
+lookupTy :: MonadFD4 m => Name -> m (Maybe TyScheme)
 lookupTy nm = do
       s <- get
       return $ lookup nm (tyEnv s)
