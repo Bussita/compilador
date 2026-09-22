@@ -49,6 +49,7 @@ data STy =
     | SFunTy STy STy
     | STupleTy STy STy
     | CustomType Name
+    | TyVar Name
     deriving (Show,Eq)
 
 -- | AST de Tipos
@@ -57,7 +58,6 @@ data Ty =
     | UnitTy
     | FunTy Ty Ty
     | TupleTy Ty Ty
-    | TyVar Name
     deriving (Show,Eq)
 
 data TyScheme = Forall [Name] Ty
@@ -69,7 +69,7 @@ monoTy = Forall []
 
 type Name = String
 
-type STerm = STm Pos STy Name -- ^ 'STm' tiene 'Name's como variables ligadas y libres y globales, guarda posición  
+type STerm = STm Pos (Maybe STy) Name -- ^ 'STm' tiene 'Name's como variables ligadas y libres y globales, guarda posición  
 
 data Const =  CNat Int | CUnit
   deriving Show
@@ -87,7 +87,7 @@ data SDecl = SDecl
   { sdeclPos     :: Pos
   , sdeclRec     :: Bool             -- ^ ¿es un @let rec@?
   , sdeclName    :: Name
-  , sdeclBinders :: [([Name], STy)]   -- ^ multibinders (vacío si no es una función)
+  , sdeclBinders :: [([Name], Maybe STy)]   -- ^ multibinders (vacío si no es una función)
   , sdeclTy      :: STy               -- ^ tipo de retorno declarado
   , sdeclBody    :: STerm
   } 
@@ -95,7 +95,7 @@ data SDecl = SDecl
     {
       sdeclPos    :: Pos
     , sdeclName   :: Name
-    , sdeclTy     :: STy
+    , sdeclTy     :: Maybe STy
   }
   deriving Show
 
