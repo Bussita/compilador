@@ -88,7 +88,7 @@ data SDecl = SDecl
   , sdeclRec     :: Bool             -- ^ ¿es un @let rec@?
   , sdeclName    :: Name
   , sdeclBinders :: [([Name], Maybe STy)]   -- ^ multibinders (vacío si no es una función)
-  , sdeclTy      :: STy               -- ^ tipo de retorno declarado
+  , sdeclTy      :: Maybe STy               -- ^ tipo de retorno declarado
   , sdeclBody    :: STerm
   } 
   | STypeDecl 
@@ -96,7 +96,7 @@ data SDecl = SDecl
       sdeclPos    :: Pos
     , sdeclName   :: Name
     , sdeclTy     :: Maybe STy
-  }
+    }
   deriving Show
 
 -- | tipo de datos de declaraciones, parametrizado por el tipo del cuerpo de la declaración
