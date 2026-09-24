@@ -23,16 +23,16 @@ import Common ( Pos )
 import MonadFD4 ( MonadFD4, failPosFD4, lookupSyn )
 
 -- | Aplana los multibinders: @[([x,y],σ),([z],τ)]@ pasa a @[(x,σ),(y,σ),(z,τ)]@
-expandBinders :: [([Name], STy)] -> [(Name, STy)]
+expandBinders :: [([Name], Maybe STy)] -> [(Name, Maybe STy)]
 expandBinders bs = [ (x, ty) | (xs, ty) <- bs, x <- xs ]
 
 -- | Reconstruye un binder simple como multibinder
-single :: (Name, STy) -> ([Name], STy)
+single :: (Name, Maybe STy) -> ([Name], Maybe STy)
 single (x, ty) = ([x], ty)
 
 -- | El tipo de una función a partir de sus binders y su tipo de retorno:
 -- @buildFunTy [(x,σ),(y,τ)] ρ = σ -> τ -> ρ@
-buildFunTy :: [(Name, STy)] -> STy -> STy
+buildFunTy :: [(Name, Maybe STy)] -> Maybe STy -> Maybe STy
 buildFunTy bs rty = foldr (SFunTy . snd) rty bs
 
 -- | 'elab' desugara y transforma variables ligadas en índices de de Bruijn
@@ -111,7 +111,7 @@ elab' env (SLet p True (f,rty) bs def body) = case expandBinders bs of
                     (SLam p (map single rest) def) body)
 
 -- va de un tipo superficial a un core, expandiendo los sinonimos
-elabTy :: MonadFD4 m => Pos -> STy -> m Ty
+elabTy :: MonadFD4 m => Pos -> Maybe STy -> m Ty
 elabTy _ SNatTy           = return NatTy
 elabTy _ SUnitTy          = return UnitTy
 elabTy p (SFunTy t u)     = FunTy   <$> elabTy p t <*> elabTy p u
