@@ -71,10 +71,30 @@ instantiate (Forall xs t) = do -- xs = [x, y, z], t = x -> y -> z
    let s = M.fromList (zip xs freshVars) -- s = { x ↦ ?0, y ↦ ?1, z ↦ ?2 }
    return (applyTy s t) -- applyTy s t = t[x := ?0, y := ?1, z := ?2] = ?0 -> ?1 -> ?2
 
+-- Osea pasamos de un Forall x,y, z . x -> y -> z a un tipo concreto ?0 -> ?1 -> ?2
 
 data UnifyErr = Mismatch Ty Ty | Occurs Name Ty
+
+-- mgu es el alg de robinson 
+-- dada una restriccion tau = tau' devuelve una sustitucion s tal que s(tau) = s(tau'), la mas general
 mgu :: Ty -> Ty -> Either UnifyErr TySubst
-mgu = undefined
+mgu UnitTy UnitTy = return M.empty
+mgu NatTy NatTy = return M.empty
+mgu (FunTy t1 t2) (FunTy t1' t2') = do
+  s1 <- mgu t1 t1'
+  s2 <- mgu (applyTy s1 t2) (applyTy s1 t2')
+  return (compose s2 s1)
+mgu (TupleTy t1 t2) (TupleTy t1' t2') = do
+  s1 <- mgu t1 t1'
+  s2 <- mgu (applyTy s1 t2) (applyTy s1 t2')
+  return (compose s2 s1)
+mgu (VarTy x) t = if t == VarTy x then return M.empty -- m empty es la identidad
+                 else if x `elem` ftv t then Left (Occurs x t)
+                 else return (M.singleton x t)
+mgu t (VarTy x) = mgu (VarTy x) t
+mgu t1 t2 = Left (Mismatch t1 t2)
+
+
 unifyExpect :: MonadFD4 m => Pos -> Ty -> Ty -> m TySubst
 unifyExpect = undefined
 
