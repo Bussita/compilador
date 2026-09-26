@@ -96,7 +96,10 @@ mgu t1 t2 = Left (Mismatch t1 t2)
 
 
 unifyExpect :: MonadFD4 m => Pos -> Ty -> Ty -> m TySubst
-unifyExpect = undefined
+unifyExpect p t1 t2 = case mgu t1 t2 of
+  Left (Mismatch t1' t2') -> failPosFD4 p $ "No se puede unificar " ++ ppTy t1' ++ " con " ++ ppTy t2'
+  Left (Occurs x t) -> failPosFD4 p $ "No se puede unificar " ++ ppTy (VarTy x) ++ " con " ++ ppTy t
+  Right s -> return s
 
 infer :: MonadFD4 m => [(Name, TyScheme)] -> Term -> m (TySubst, TTerm)
 infer = undefined
