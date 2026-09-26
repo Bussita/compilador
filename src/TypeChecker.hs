@@ -19,6 +19,39 @@ import PPrint
 import Subst
 import Control.Monad ( when )
 
+type TySubst = M.Map Name Ty -- Data.Map.Strict
+
+applyTy :: TySubst -> Ty -> Ty
+applyTy s (VarTy x) = case M.lookup x s of
+                        Nothing -> VarTy x
+                        Just t  -> t
+applyTy s (FunTy t1 t2) = FunTy (applyTy s t1) (applyTy s t2)
+applyTy s (TupleTy t1 t2) = TupleTy (applyTy s t1) (applyTy s t2)
+applyTy _ t = t
+
+compose :: TySubst -> TySubst -> TySubst
+compose = undefined
+applyScheme :: TySubst -> TyScheme -> TyScheme
+applyScheme = undefined
+applyEnv :: TySubst -> [(Name, TyScheme)] -> [(Name, TyScheme)]
+applyEnv = undefined
+
+generalize :: [(Name, TyScheme)] -> Ty -> TyScheme
+generalize = undefined
+instantiate :: MonadFD4 m => TyScheme -> m Ty
+instantiate = undefined
+
+data UnifyErr = Mismatch Ty Ty | Occurs Name Ty
+mgu :: Ty -> Ty -> Either UnifyErr TySubst
+mgu = undefined
+unifyExpect :: MonadFD4 m => Pos -> Ty -> Ty -> m TySubst
+unifyExpect = undefined
+
+infer :: MonadFD4 m => [(Name, TyScheme)] -> Term -> m (TySubst, TTerm)
+infer = undefined
+
+zonkTm :: TySubst -> TTerm -> TTerm
+zonkTm = undefined
 
 -- | 'tc' chequea y devuelve el tipo de un término 
 -- Si el término no está bien tipado, lanza un error
