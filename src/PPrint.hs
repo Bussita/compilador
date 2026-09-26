@@ -152,6 +152,7 @@ ty2doc _ NatTy         = typeColor (pretty "Nat")
 ty2doc _ UnitTy        = typeColor (pretty "Unit")
 ty2doc p (FunTy x y)   = parenIf (p > 0) $ sep [ty2doc 1 x, typeOpColor (pretty "->"), ty2doc 0 y]
 ty2doc p (TupleTy x y) = parenIf (p > 1) $ sep [ty2doc 2 x, typeOpColor (pretty "*"),  ty2doc 1 y]
+ty2doc p (VarTy x)      = typeColor (pretty x)
 -- | Pretty printer para tipos (String)
 ppTy :: Ty -> String
 ppTy = render . (ty2doc 0)
