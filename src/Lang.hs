@@ -49,7 +49,7 @@ data STy =
     | SFunTy STy STy
     | STupleTy STy STy
     | CustomType Name
-    | TyVar Name
+    | SVarTy Name
     deriving (Show,Eq)
 
 -- | AST de Tipos
@@ -58,6 +58,7 @@ data Ty =
     | UnitTy
     | FunTy Ty Ty
     | TupleTy Ty Ty
+    | VarTy Name
     deriving (Show,Eq)
 
 data TyScheme = Forall [Name] Ty

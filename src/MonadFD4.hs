@@ -30,6 +30,8 @@ module MonadFD4 (
   addLetDecl,
   addSyn,
   catchErrors,
+  freshTy,
+  decrementFreshTypes,
   MonadFD4,
   module Control.Monad.Except,
   module Control.Monad.State)
@@ -81,7 +83,7 @@ freshTy = do
   s <- get
   let newId = lastTyId s + 1
   put s { lastTyId = newId }
-  return (TyVar ("?" ++ show newId))
+  return (SVarTy ("?" ++ show newId))
 
 decrementFreshTypes :: MonadFD4 m => m ()
 decrementFreshTypes = do
