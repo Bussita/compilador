@@ -143,7 +143,6 @@ atom' = unaryOp
 -- parsea un par (variable : tipo)
 binding :: P (Name, Maybe STy)
 binding = do v <- var
-             reservedOp ":"
              ty <- annot
              return (v, ty)
 
@@ -151,7 +150,6 @@ binding = do v <- var
 multibinding :: P ([Name], Maybe STy)
 multibinding = parens $
   do vs <- many1 var
-     reservedOp ":"
      ty <- annot
      return (vs, ty)
 
@@ -207,7 +205,6 @@ letHead = do
                     return (isRec, (v, ty), [])
     sugared isRec = do v <- var
                        bs <- binders
-                       reservedOp ":"
                        ty <- annot
                        return (isRec, (v, ty), bs)
 
