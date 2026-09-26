@@ -268,7 +268,7 @@ typeDecl = do
      reserved "type"
      name <- tyIdentifier
      _ <- reservedOp "="
-     tipoDelName <- annot
+     tipoDelName <- typeP
      return (STypeDecl i name tipoDelName)
 
 letDecl :: P SDecl

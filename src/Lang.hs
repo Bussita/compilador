@@ -96,7 +96,7 @@ data SDecl = SDecl
     {
       sdeclPos    :: Pos
     , sdeclName   :: Name
-    , sdeclTy     :: Maybe STy
+    , sdeclSynTy     :: STy
     }
   deriving Show
 
