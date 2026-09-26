@@ -18,6 +18,7 @@ import MonadFD4
 import PPrint
 import Subst
 import Control.Monad ( when )
+import qualified Data.Map.Strict as M
 
 type TySubst = M.Map Name Ty -- Data.Map.Strict
 
@@ -29,17 +30,47 @@ applyTy s (FunTy t1 t2) = FunTy (applyTy s t1) (applyTy s t2)
 applyTy s (TupleTy t1 t2) = TupleTy (applyTy s t1) (applyTy s t2)
 applyTy _ t = t
 
+-- se aplica s2 a los valores de s1 y se le suman las entradas de s2
+-- s1 = { ?0 ↦ ?1 -> ?1 }
+-- s2 = { ?1 ↦ Nat }
+-- compose s2 s1 = { ?0 ↦ Nat -> Nat,  ?1 ↦ Nat }
 compose :: TySubst -> TySubst -> TySubst
-compose = undefined
+compose s1 s2 = M.map (applyTy s1) s2 `M.union` s1
+
 applyScheme :: TySubst -> TyScheme -> TyScheme
-applyScheme = undefined
+applyScheme s (Forall xs t) = Forall xs (applyTy (foldr M.delete s xs) t)
+
+-- env = [ x : ?0,  f : ?0 -> ?1 ]
+-- s   = { ?0 ↦ Nat }
+-- applyEnv s env  ==>  [ x : Nat,  f : Nat -> ?1 ]
 applyEnv :: TySubst -> [(Name, TyScheme)] -> [(Name, TyScheme)]
-applyEnv = undefined
+applyEnv s env = [(x, applyScheme s sc) | (x, sc) <- env]
+
+-- necesito el ftv para el generalize:
+ftv :: Ty -> [Name]
+ftv (VarTy x) = [x]
+ftv (FunTy t1 t2) = ftv t1 ++ ftv t2
+ftv (TupleTy t1 t2) = ftv t1 ++ ftv t2
+ftv _ = []
+
+ftvScheme :: TyScheme -> [Name]
+ftvScheme (Forall xs t) = filter (`notElem` xs) (ftv t) --esto es magia
+
+ftvEnv :: [(Name, TyScheme)] -> [Name]
+ftvEnv env = concatMap (ftvScheme . snd) env
 
 generalize :: [(Name, TyScheme)] -> Ty -> TyScheme
-generalize = undefined
+generalize env t = Forall vs t
+  where
+    envVars = ftvEnv env
+    vs      = nub (filter (`notElem` envVars) (ftv t)) --nub [1, 2, 1, 3] devuelve [1, 2, 3]
+
 instantiate :: MonadFD4 m => TyScheme -> m Ty
-instantiate = undefined
+instantiate (Forall xs t) = do -- xs = [x, y, z], t = x -> y -> z
+   freshVars <- mapM (const freshTy) xs -- freshVars = [?0, ?1, ?2]
+   let s = M.fromList (zip xs freshVars) -- s = { x ↦ ?0, y ↦ ?1, z ↦ ?2 }
+   return (applyTy s t) -- applyTy s t = t[x := ?0, y := ?1, z := ?2] = ?0 -> ?1 -> ?2
+
 
 data UnifyErr = Mismatch Ty Ty | Occurs Name Ty
 mgu :: Ty -> Ty -> Either UnifyErr TySubst
