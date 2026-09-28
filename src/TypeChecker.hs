@@ -120,7 +120,7 @@ infer env (V p (Free name)) = do
 infer env (V p (Global name)) = do
                                     let mscheme = lookupAux env name
                                     case mscheme of
-                                      Just scheme -> instantiate scheme >>= (\ty -> return (M.empty,(V (p, ty) (Free name))))
+                                      Just scheme -> instantiate scheme >>= (\ty -> return (M.empty,(V (p, ty) (Global name))))
                                       Nothing     -> failPosFD4 p $ "Error variable global sin esquema asociado."
                                     where
                                     lookupAux [] _ = Nothing
@@ -351,14 +351,12 @@ tcDecl (Decl p n (Forall xs ty) t) = do -- sabemos que del elab viene como monoT
     case mty of
         Nothing -> do  --no está declarado
                   s <- get
-                  tt <- tc t (tyEnv s) -- este puede ser anotado, o sin anotar y por lo tanto es una variable fresca.
                   (subst, inferedTm) <- infer (tyEnv s) t
-                  substTotal <- unifyExpect p (getTy tt) (getTy inferedTm)
+                  substTotal <- unifyExpect p (applyTy subst ty) (getTy inferedTm)
                   let zonked = zonkTm (compose substTotal subst) inferedTm
 
                   let gen = generalize (applyEnv (compose substTotal subst) (tyEnv s)) (getTy zonked)
 
-
-                  return (Decl p n gen tt)
+                  return (Decl p n gen zonked)
         Just _  -> failPosFD4 p $ n ++" ya está declarado"
 
