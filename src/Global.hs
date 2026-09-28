@@ -16,7 +16,7 @@ data GlEnv = GlEnv {glb     :: [Decl TTerm],
                     nameMap :: [(Name, Ty)]} -- nameMap guarda tipos ya expandidos
 
 -- ^ Entorno de tipado de declaraciones globales
-tyEnv :: GlEnv ->  [(Name,Ty)]
+tyEnv :: GlEnv ->  [(Name,TyScheme)]
 tyEnv g = map (\d -> (declName d, declTy d)) (glb g)
 
 {-

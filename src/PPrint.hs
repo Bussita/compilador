@@ -268,7 +268,7 @@ render = unpack . renderStrict . layoutPretty defaultLayoutOptions
 
 -- | Pretty printing de declaraciones
 ppDecl :: MonadFD4 m => Decl TTerm -> m String
-ppDecl (Decl _ x ty t) = do
+ppDecl (Decl _ x (Forall _ ty) t) = do
   gdecl <- gets glb
   let ns = map declName gdecl
       (isRec, bs, rty, def) = case resugarDef fst ns x ty t of

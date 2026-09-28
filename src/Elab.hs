@@ -149,12 +149,12 @@ elabTy p (CustomType n)   = do
 -- @rec@ igual que en los términos. El tipo completo de la declaración se
 -- calcula a partir de los binders y el tipo de retorno declarado.
 elabDecl :: MonadFD4 m => SDecl -> m (Decl Term)
-elabDecl (SDecl p False v []  ty body) = Decl p v <$> (elabTy p =<< orFresh ty) <*> elab body
+elabDecl (SDecl p False v []  ty body) = Decl p v <$> (monoTy <$> (elabTy p =<< orFresh ty)) <*> elab body
 elabDecl (SDecl p False f bs rty body) = do
   bs' <- expandBinders bs
   rty' <- orFresh rty
-  Decl p f <$> elabTy p (buildFunTy bs' rty') <*> elab (SLam p (map single bs') body)
-elabDecl (SDecl p True  f bs rty body) = 
+  Decl p f <$> (monoTy <$> elabTy p (buildFunTy bs' rty')) <*> elab (SLam p (map single bs') body)
+elabDecl (SDecl p True  f bs rty body) =
   do
   bs' <- expandBinders bs
   rty' <- orFresh rty
@@ -162,7 +162,7 @@ elabDecl (SDecl p True  f bs rty body) =
     [] -> failPosFD4 p "let rec requiere al menos un argumento"
     [(x,xty)] ->
       let fty = SFunTy xty rty'
-      in  Decl p f <$> elabTy p fty <*> elab (SFix p (f, Just fty) [single (x,xty)] body) -- Just fty porque el tipo de retorno de f es fty
+      in  Decl p f <$> (monoTy <$> elabTy p fty) <*> elab (SFix p (f, Just fty) [single (x,xty)] body) -- Just fty porque el tipo de retorno de f es fty
     (x,xty):rest ->
       elabDecl (SDecl p True f [single (x,xty)] (Just (buildFunTy rest rty'))
                       (SLam p (map single rest) body))
