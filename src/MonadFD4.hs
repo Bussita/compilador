@@ -31,6 +31,7 @@ module MonadFD4 (
   addSyn,
   catchErrors,
   freshTy,
+  freshTyAux,
   decrementFreshTypes,
   MonadFD4,
   module Control.Monad.Except,
@@ -84,6 +85,14 @@ freshTy = do
   let newId = lastTyId s + 1
   put s { lastTyId = newId }
   return (SVarTy ("?" ++ show newId))
+
+-- Para pedir una variable fresca durante la inferencia de tipos.
+freshTyAux :: MonadFD4 m => m Ty
+freshTyAux = do
+  s <- get
+  let newId = lastTyId s + 1
+  put s { lastTyId = newId }
+  return (VarTy ("?" ++ show newId))
 
 decrementFreshTypes :: MonadFD4 m => m ()
 decrementFreshTypes = do

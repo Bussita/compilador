@@ -12,6 +12,8 @@ module TypeChecker (
    tcDecl 
    ) where
 
+import Data.List    ( nub )
+import Common       ( Pos )
 import Lang
 import Global
 import MonadFD4
@@ -103,32 +105,41 @@ unifyExpect p t1 t2 = case mgu t1 t2 of
 
 -- (id, Forall alfa. alfa -> alfa).
 infer :: MonadFD4 m => [(Name, TyScheme)] -> Term -> m (TySubst, TTerm)
-infer _ Const p c@(CNat n) = return (M.empty, Const (p, NatTy) c)
-infer _ Const p c@(CUnit)  = return (M.empty, Const (p, UnitTy) c) 
-infer _ t@(Var p (Bound i)) = failPosFD4 p $ "Error al tratar de inferir el tipo: " ++ pp t
-infer env (Var p (Free name)) = do
-                                  mscheme <- lookup env name
+infer _ (Const p c@(CNat n)) = return (M.empty, Const (p, NatTy) c)
+infer _ (Const p c@(CUnit))  = return (M.empty, Const (p, UnitTy) c) 
+infer _ t@(V p (Bound i)) = failPosFD4 p $ "Error al tratar de inferir el tipo de una variable ligada."
+infer env (V p (Free name)) = do
+                                  mscheme <- lookupAux env name
                                   case mscheme of
-                                    Just scheme -> instance scheme >>= (\ty -> return (M.empty,(Var (p, ty) (Free name))))
+                                    Just scheme -> instantiate scheme >>= (\ty -> return (M.empty,(V (p, ty) (Free name))))
                                     Nothing     -> failPosFD4 p $ "Error variable libre sin esquema asociado."
-infer env (Var p (Global name)) = do
+                                  where
+                                    lookupAux [] _ = Nothing
+                                    lookupAux ((nm, sch):xs) name = if name == nm then Just sch else lookupAux xs name
+
+infer env (V p (Global name)) = do
                                     mscheme <- lookup env name
                                     case mscheme of
-                                      Just scheme -> instance scheme >>= (\ty -> return (M.empty,(Var (p, ty) (Free name))))
+                                      Just scheme -> instantiate scheme >>= (\ty -> return (M.empty,(V (p, ty) (Free name))))
                                       Nothing     -> failPosFD4 p $ "Error variable global sin esquema asociado."
+                                    where
+                                    lookupAux [] _ = Nothing
+                                    lookupAux ((nm, sch):xs) name = if name == nm then Just sch else lookupAux xs name
+
 infer env (Lam p name ty (Sc1 tm)) = do
                                       (s,ttm) <- infer (env ++ [(name, monoTy ty)]) tm
-                                      return (s, Lam (p, FunTy (applyTy s ty) (getTy ttm)))
+                                      return (s, Lam (p, FunTy (applyTy s ty) (getTy ttm)) ttm)
 
 infer env (App p t1 t2) = do
                             (s1, ttm1) <- infer env t1
-                            env' <- applyEnv s1 env
+                            let env' = applyEnv s1 env
                             (s2, ttm2) <- infer env' t2
-                            env'' <- applyEnv s2 env'
-                            -- como tomo fresca? fresh <- freshTy devuelve un SVarTy e inclusive su nombre es "?" + id por lo que no
-                            -- es trivial remplazarlo por una VarTy. 
-                            ty1 <- applyTy env'' (getTy ttm1)
-                            ty2 <- applyTy env'' (getTy ttm2)
+                            let env'' = applyEnv s2 env'
+                            
+                            fresh <- freshTyAux
+
+                            let ty1 = applyTy env'' (getTy ttm1)
+                            let ty2 = applyTy env'' (getTy ttm2)
                             s3 <- unifyExpect p ty1 (FunTy ty2 fresh)
                             return (compose s3 (compose s2 s1), App (p, applyTy s3 fresh) ttm1 ttm2) -- NO TERMINADO
 
@@ -200,8 +211,37 @@ infer env (Print p str t) = do
                               s2 <- unifyExpect (getTy ttm) NatTy
                               return (compose s2 s, Print (p, NatTy) str ttm)
 
-infer env (UnaryOp p op t1 t2) = undefined
-infer env (Fix p name1 ty1 name2 ty2 (Sc2 t)) = undefined
+infer env (UnaryOp p op t) = do
+                              (s, ttm) <- infer env t
+                              env2 <- applyEnv s env
+
+                              fresh1 <- freshTyAux
+                              fresh2 <- freshTyAux
+
+                              s' <- unifyExpect (getTy ttm) (TupleTy fresh1 fresh2)
+
+                              case op of
+                                Fst -> return (compose s' s, UnaryOp (p, applyTy s' fresh1) op ttm)
+                                Snd -> return (compose s' s, UnaryOp (p, applyTy s' fresh2) op ttm) 
+
+infer env (Fix p f fty x xty (Sc2 t)) = do
+                                          (s1, ttm) <- infer (env ++ [(f, monoTy fty), (x,monoTy xty)]) t
+                                          env2 <- applyEnv s1 env
+
+                                          fresh <- freshTyAux
+
+                                          s2 <- unifyExpect fty (FunTy xty fresh)
+
+                                          fresh' <- applyTy s2 fresh
+                                          ty <- applyTy s2 (getTy ttm)
+
+                                          env3 <- applyEnv s2 env2
+                                          
+                                          s3 <- unifyExpect ty fresh'
+                                          return (compose s3 (compose s2 s1), Fix (p, FunTy xty ty) f fty x xty (Sc2 ttm))
+
+
+
 
 zonkTm :: TySubst -> TTerm -> TTerm
 zonkTm = undefined
