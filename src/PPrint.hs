@@ -152,6 +152,7 @@ ty2doc _ NatTy         = typeColor (pretty "Nat")
 ty2doc _ UnitTy        = typeColor (pretty "Unit")
 ty2doc p (FunTy x y)   = parenIf (p > 0) $ sep [ty2doc 1 x, typeOpColor (pretty "->"), ty2doc 0 y]
 ty2doc p (TupleTy x y) = parenIf (p > 1) $ sep [ty2doc 2 x, typeOpColor (pretty "*"),  ty2doc 1 y]
+ty2doc p (VarTy x)      = typeColor (pretty x)
 -- | Pretty printer para tipos (String)
 ppTy :: Ty -> String
 ppTy = render . (ty2doc 0)
@@ -267,7 +268,7 @@ render = unpack . renderStrict . layoutPretty defaultLayoutOptions
 
 -- | Pretty printing de declaraciones
 ppDecl :: MonadFD4 m => Decl TTerm -> m String
-ppDecl (Decl _ x ty t) = do
+ppDecl (Decl _ x (Forall _ ty) t) = do
   gdecl <- gets glb
   let ns = map declName gdecl
       (isRec, bs, rty, def) = case resugarDef fst ns x ty t of

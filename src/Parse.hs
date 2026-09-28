@@ -141,22 +141,20 @@ atom' = unaryOp
         <|> atom
 
 -- parsea un par (variable : tipo)
-binding :: P (Name, STy)
+binding :: P (Name, Maybe STy)
 binding = do v <- var
-             reservedOp ":"
-             ty <- typeP
+             ty <- annot
              return (v, ty)
 
 -- parsea un multibinder entre paréntesis: (x y z : tipo)
-multibinding :: P ([Name], STy)
+multibinding :: P ([Name], Maybe STy)
 multibinding = parens $
   do vs <- many1 var
-     reservedOp ":"
-     ty <- typeP
+     ty <- annot
      return (vs, ty)
 
 -- parsea una lista (posiblemente vacía) de multibinders
-binders :: P [([Name], STy)]
+binders :: P [([Name], Maybe STy)]
 binders = many multibinding
 
 lam :: P STerm
@@ -198,7 +196,7 @@ fix = do i <- getPos
 --   let (x : τ) = ...            (forma núcleo)
 --   let [rec] x : τ = ...
 --   let [rec] f (x y : σ) (z : σ') : τ = ...
-letHead :: P (Bool, (Name, STy), [([Name], STy)])
+letHead :: P (Bool, (Name, Maybe STy), [([Name], Maybe STy)])
 letHead = do
   isRec <- option False (True <$ reserved "rec")
   core isRec <|> sugared isRec
@@ -207,8 +205,7 @@ letHead = do
                     return (isRec, (v, ty), [])
     sugared isRec = do v <- var
                        bs <- binders
-                       reservedOp ":"
-                       ty <- typeP
+                       ty <- annot
                        return (isRec, (v, ty), bs)
 
 letexp :: P STerm
@@ -258,6 +255,9 @@ tm = app <|> lam <|> ifz <|> printOp <|> fix <|> letexp
 -- no se aceptan declaraciones sin tipo (@let x = t@).
 decl :: P SDecl
 decl = letDecl <|> typeDecl
+
+annot :: P (Maybe STy)
+annot = optionMaybe (reservedOp ":" *> typeP)
 
 typeDecl :: P SDecl
 typeDecl = do
