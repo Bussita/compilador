@@ -126,9 +126,9 @@ infer env (V p (Global name)) = do
                                     lookupAux [] _ = Nothing
                                     lookupAux ((nm, sch):xs) name = if name == nm then Just sch else lookupAux xs name
 
-infer env (Lam p name ty (Sc1 tm)) = do
-                                      (s,ttm) <- infer (env ++ [(name, monoTy ty)]) tm
-                                      return (s, Lam (p, FunTy (applyTy s ty) (getTy ttm)) name (applyTy s ty) (Sc1 ttm))
+infer env (Lam p name ty sc) = do
+                                      (s,ttm) <- infer (env ++ [(name, monoTy ty)]) (open name sc)
+                                      return (s, Lam (p, FunTy (applyTy s ty) (getTy ttm)) name (applyTy s ty) (close name ttm))
 
 infer env (App p t1 t2) = do
                             (s1, ttm1) <- infer env t1
@@ -187,7 +187,7 @@ infer env (Tuple p t1 t2) = do
 
                               return (compose s2 s1, Tuple (p, TupleTy ty1 ty2) ttm1 ttm2)
 
-infer env (Let p name ty t1 (Sc1 t2)) = do
+infer env (Let p name ty t1 sc) = do
                                     (s1,ttm1) <- infer env t1
                                     let env2 = applyEnv s1 env
                                     -- no entiendo bien por que deberiamos hacer esto segun el apunte.
@@ -196,8 +196,8 @@ infer env (Let p name ty t1 (Sc1 t2)) = do
                                     let env3 = applyEnv s2 env2
 
                                     let nameScheme = generalize env3 (getTy ttm1)
-                                    (s3, ttm2) <- infer (env3 ++ [(name, nameScheme)]) t2
-                                    return (compose s3 (compose s2 s1), Let (p, getTy ttm2) name ty ttm1 (Sc1 ttm2))
+                                    (s3, ttm2) <- infer (env3 ++ [(name, nameScheme)]) (open name sc)
+                                    return (compose s3 (compose s2 s1), Let (p, getTy ttm2) name ty ttm1 (close name ttm2))
 
 infer env (Print p str t) = do
                               (s, ttm) <- infer env t
@@ -216,8 +216,8 @@ infer env (UnaryOp p op t) = do
                                 Fst -> return (compose s' s, UnaryOp (p, applyTy s' fresh1) op ttm)
                                 Snd -> return (compose s' s, UnaryOp (p, applyTy s' fresh2) op ttm) 
 
-infer env (Fix p f fty x xty (Sc2 t)) = do
-                                          (s1, ttm) <- infer (env ++ [(f, monoTy fty), (x,monoTy xty)]) t
+infer env (Fix p f fty x xty sc) = do
+                                          (s1, ttm) <- infer (env ++ [(f, monoTy fty), (x,monoTy xty)]) (open2 f x sc)
                                           let env2 = applyEnv s1 env
 
                                           fresh <- freshTyAux
@@ -228,7 +228,7 @@ infer env (Fix p f fty x xty (Sc2 t)) = do
                                           let ty = applyTy s2 (getTy ttm)
                                           
                                           s3 <- unifyExpect p ty fresh'
-                                          return (compose s3 (compose s2 s1), Fix (p, FunTy xty ty) f fty x xty (Sc2 ttm))
+                                          return (compose s3 (compose s2 s1), Fix (p, FunTy xty ty) f fty x xty (close2 f x ttm))
 
 
 
