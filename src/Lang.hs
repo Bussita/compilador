@@ -49,6 +49,7 @@ data STy =
     | SFunTy STy STy
     | STupleTy STy STy
     | CustomType Name
+    | SVarTy Name
     deriving (Show,Eq)
 
 -- | AST de Tipos
@@ -57,11 +58,19 @@ data Ty =
     | UnitTy
     | FunTy Ty Ty
     | TupleTy Ty Ty
+    | VarTy Name
     deriving (Show,Eq)
+
+data TyScheme = Forall [Name] Ty
+  deriving (Show,Eq)
+
+monoTy :: Ty -> TyScheme
+monoTy = Forall []
+
 
 type Name = String
 
-type STerm = STm Pos STy Name -- ^ 'STm' tiene 'Name's como variables ligadas y libres y globales, guarda posición  
+type STerm = STm Pos (Maybe STy) Name -- ^ 'STm' tiene 'Name's como variables ligadas y libres y globales, guarda posición  
 
 data Const =  CNat Int | CUnit
   deriving Show
@@ -79,23 +88,23 @@ data SDecl = SDecl
   { sdeclPos     :: Pos
   , sdeclRec     :: Bool             -- ^ ¿es un @let rec@?
   , sdeclName    :: Name
-  , sdeclBinders :: [([Name], STy)]   -- ^ multibinders (vacío si no es una función)
-  , sdeclTy      :: STy               -- ^ tipo de retorno declarado
+  , sdeclBinders :: [([Name], Maybe STy)]   -- ^ multibinders (vacío si no es una función)
+  , sdeclTy      :: Maybe STy               -- ^ tipo de retorno declarado
   , sdeclBody    :: STerm
   } 
   | STypeDecl 
     {
       sdeclPos    :: Pos
     , sdeclName   :: Name
-    , sdeclTy     :: STy
-  }
+    , sdeclSynTy     :: STy
+    }
   deriving Show
 
 -- | tipo de datos de declaraciones, parametrizado por el tipo del cuerpo de la declaración
 data Decl a = Decl
   { declPos  :: Pos
   , declName :: Name
-  , declTy   :: Ty
+  , declTy   :: TyScheme
   , declBody :: a
   }
   deriving (Show, Functor)
