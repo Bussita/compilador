@@ -89,7 +89,7 @@ mgu (TupleTy t1 t2) (TupleTy t1' t2') = do
   s2 <- mgu (applyTy s1 t2) (applyTy s1 t2')
   return (compose s2 s1)
 mgu (VarTy x) t = if t == VarTy x then return M.empty -- m empty es la identidad
-                 else if x `elem` ftv t then Left (Occurs x t)
+                 else if x `elem` (ftv t) then Left (Occurs x t)
                  else return (M.singleton x t)
 mgu t (VarTy x) = mgu (VarTy x) t
 mgu t1 t2 = Left (Mismatch t1 t2)
@@ -101,8 +101,107 @@ unifyExpect p t1 t2 = case mgu t1 t2 of
   Left (Occurs x t) -> failPosFD4 p $ "No se puede unificar " ++ ppTy (VarTy x) ++ " con " ++ ppTy t
   Right s -> return s
 
+-- (id, Forall alfa. alfa -> alfa).
 infer :: MonadFD4 m => [(Name, TyScheme)] -> Term -> m (TySubst, TTerm)
-infer = undefined
+infer _ Const p c@(CNat n) = return (M.empty, Const (p, NatTy) c)
+infer _ Const p c@(CUnit)  = return (M.empty, Const (p, UnitTy) c) 
+infer _ t@(Var p (Bound i)) = failPosFD4 p $ "Error al tratar de inferir el tipo: " ++ pp t
+infer env (Var p (Free name)) = do
+                                  mscheme <- lookup env name
+                                  case mscheme of
+                                    Just scheme -> instance scheme >>= (\ty -> return (M.empty,(Var (p, ty) (Free name))))
+                                    Nothing     -> failPosFD4 p $ "Error variable libre sin esquema asociado."
+infer env (Var p (Global name)) = do
+                                    mscheme <- lookup env name
+                                    case mscheme of
+                                      Just scheme -> instance scheme >>= (\ty -> return (M.empty,(Var (p, ty) (Free name))))
+                                      Nothing     -> failPosFD4 p $ "Error variable global sin esquema asociado."
+infer env (Lam p name ty (Sc1 tm)) = do
+                                      (s,ttm) <- infer (env ++ [(name, monoTy ty)]) tm
+                                      return (s, Lam (p, FunTy (applyTy s ty) (getTy ttm)))
+
+infer env (App p t1 t2) = do
+                            (s1, ttm1) <- infer env t1
+                            env' <- applyEnv s1 env
+                            (s2, ttm2) <- infer env' t2
+                            env'' <- applyEnv s2 env'
+                            -- como tomo fresca? fresh <- freshTy devuelve un SVarTy e inclusive su nombre es "?" + id por lo que no
+                            -- es trivial remplazarlo por una VarTy. 
+                            ty1 <- applyTy env'' (getTy ttm1)
+                            ty2 <- applyTy env'' (getTy ttm2)
+                            s3 <- unifyExpect p ty1 (FunTy ty2 fresh)
+                            return (compose s3 (compose s2 s1), App (p, applyTy s3 fresh) ttm1 ttm2) -- NO TERMINADO
+
+infer env (BinaryOp p op t1 t2) = do
+                                  (s1, ttm1) <- infer env t1
+                                  env' <- applyEnv s1 env
+                                  (s2, ttm2) <- infer env' t2
+                                  env'' <- applyEnv s2 env'
+                                  -- ponemos al dia el tipo 1 antes de unificar
+                                  ty1 <- applyTy env'' (getTy ttm1)
+                                  s3 <- unifyExpect p ty1 NatTy
+                                  -- ponemos al dia el tipo 2 antes de unificar
+                                  env''' <- applyEnv s3 env''
+                                  ty2 <- applyTy env''' (getTy ttm2)
+                                  s4 <- unifyExpect p ty2 NatTy
+                                  
+                                  -- no hace falta actualizar el entorno de tipado justo antes de retornar? creo que no
+                                  return (compose s4 (compose s3 (compose s2 s1)), BinaryOp (p, NatTy) op ttm1 ttm2)
+
+infer env (IfZ p t1 t2 t3) = do
+                              (s1, ttm1) <- infer env t1
+                              env2 <- applyEnv s1 env
+                              (s2, ttm2) <- infer env2 t2
+                              env3 <- applyEnv s2 env2
+                              (s3, ttm3) <- infer env3 t3
+                              env4 <- applyEnv s3 env3
+
+                              -- ponemos al dia el tipo 1 antes de unificar
+                              ty1 <- applyTy env4 (getTy ttm1)
+                              s4 <- unifyExpect p ty1 NatTy
+
+                              --puede depender de s4 la unificacion de ty2 y ty3? creo que si
+                              env5 <- applyEnv s4 env4
+
+                              ty2 <- applyTy env5 (getTy ttm2)
+                              ty3 <- applyTy env5 (getTy ttm3)
+
+                              s5 <- unifyExpect p ty2 ty3
+
+                              return (compose s5 (compose s4 (compose s3 (compose s2 s1))), IfZ (p,ty2) ttm1 ttm2 ttm3)
+
+infer env (Tuple p t1 t2) = do
+                              (s1, ttm1) <- infer env t1
+                              env2 <- applyEnv s1 env
+
+                              (s2, ttm2) <- infer env2 t2
+                              env3 <- applyEnv s2 env2
+
+                              ty1 <- applyTy s2 (getTy ttm1)
+                              ty2 <- getTy ttm2
+
+                              return (compose s2 s1, Tuple (p, TupleTy ty1 ty2) ttm1 ttm2)
+
+infer env (Let p name ty t1 t2) = do
+                                    (s1,ttm1) <- infer env t1
+                                    env2 <- applyEnv s1 env
+                                    
+                                    -- no entiendo bien por que deberiamos hacer esto segun el apunte.
+                                    s2 <- unifyExpect (getTy ttm1) ty
+
+                                    env3 <- applyEnv s2 env2
+
+                                    nameScheme <- generalize env3 (getTy ttm1)
+                                    (s3, ttm2) <- infer (env ++ [(name, nameScheme)]) t2
+                                    return (compose s3 (compose s2 s1), Let (p, getTy ttm2) name ty ttm1 ttm2)
+
+infer env (Print p str t) = do
+                              (s, ttm) <- infer env t
+                              s2 <- unifyExpect (getTy ttm) NatTy
+                              return (compose s2 s, Print (p, NatTy) str ttm)
+
+infer env (UnaryOp p op t1 t2) = undefined
+infer env (Fix p name1 ty1 name2 ty2 (Sc2 t)) = undefined
 
 zonkTm :: TySubst -> TTerm -> TTerm
 zonkTm = undefined
