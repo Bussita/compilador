@@ -104,7 +104,7 @@ data SDecl = SDecl
 data Decl a = Decl
   { declPos  :: Pos
   , declName :: Name
-  , declTy   :: Ty
+  , declTy   :: TyScheme
   , declBody :: a
   }
   deriving (Show, Functor)
