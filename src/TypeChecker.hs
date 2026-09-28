@@ -127,7 +127,7 @@ infer env (V p (Global name)) = do
                                     lookupAux ((nm, sch):xs) name = if name == nm then Just sch else lookupAux xs name
 
 infer env (Lam p name ty sc) = do
-                                      (s,ttm) <- infer (env ++ [(name, monoTy ty)]) (open name sc)
+                                      (s,ttm) <- infer ([(name, monoTy ty)] ++ env) (open name sc)
                                       return (s, Lam (p, FunTy (applyTy s ty) (getTy ttm)) name (applyTy s ty) (close name ttm))
 
 infer env (App p t1 t2) = do
@@ -195,8 +195,8 @@ infer env (Let p name ty t1 sc) = do
 
                                     let env3 = applyEnv s2 env2
 
-                                    let nameScheme = generalize env3 (getTy ttm1)
-                                    (s3, ttm2) <- infer (env3 ++ [(name, nameScheme)]) (open name sc)
+                                    let nameScheme = generalize env2 (getTy ttm1)
+                                    (s3, ttm2) <- infer ([(name, nameScheme)] ++ env3) (open name sc)
                                     return (compose s3 (compose s2 s1), Let (p, getTy ttm2) name ty ttm1 (close name ttm2))
 
 infer env (Print p str t) = do
@@ -217,7 +217,7 @@ infer env (UnaryOp p op t) = do
                                 Snd -> return (compose s' s, UnaryOp (p, applyTy s' fresh2) op ttm) 
 
 infer env (Fix p f fty x xty sc) = do
-                                          (s1, ttm) <- infer (env ++ [(f, monoTy fty), (x,monoTy xty)]) (open2 f x sc)
+                                          (s1, ttm) <- infer ([(f, monoTy fty), (x,monoTy xty)] ++ env) (open2 f x sc)
                                           let env2 = applyEnv s1 env
 
                                           fresh <- freshTyAux
