@@ -85,9 +85,17 @@ tyCustom :: P STy
 tyCustom = do
             name <- tyIdentifier
             return (CustomType name)
+
+tyVar :: P STy
+tyVar = do
+          ap <- Tok.symbol lexer "'"
+          name <- identifier
+          return (SVarTy (ap ++ name))
+
 tyatom :: P STy
 tyatom = (reserved "Nat" >> return SNatTy)
          <|> (reserved "Unit" >> return SUnitTy)
+         <|> tyVar
          <|> tyCustom
          <|> parens typeP
 
