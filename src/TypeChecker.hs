@@ -9,7 +9,9 @@ Stability   : experimental
 -}
 module TypeChecker (
    tc,
-   tcDecl 
+   tcDecl,
+   applyTy,
+   zonkTm 
    ) where
 
 import Data.List    ( nub )
@@ -75,7 +77,12 @@ instantiate (Forall xs t) = do -- xs = [x, y, z], t = x -> y -> z
 
 -- Osea pasamos de un Forall x,y, z . x -> y -> z a un tipo concreto ?0 -> ?1 -> ?2
 
-data UnifyErr = Mismatch Ty Ty | Occurs Name Ty
+data UnifyErr = Mismatch Ty Ty | Occurs Name Ty | ErrorRigida Name Ty
+
+-- Devuelve true si una variable de tipo es flexible (es decir, que la asigno el elaborador).
+-- Si devuelve false, es porque la variable fue anotada.
+flexible :: Name -> Bool
+flexible (c:_) = c == '?'
 
 -- mgu es el alg de robinson 
 -- dada una restriccion tau = tau' devuelve una sustitucion s tal que s(tau) = s(tau'), la mas general
@@ -90,17 +97,23 @@ mgu (TupleTy t1 t2) (TupleTy t1' t2') = do
   s1 <- mgu t1 t1'
   s2 <- mgu (applyTy s1 t2) (applyTy s1 t2')
   return (compose s2 s1)
-mgu (VarTy x) t = if t == VarTy x then return M.empty -- m empty es la identidad
-                 else if x `elem` (ftv t) then Left (Occurs x t)
-                 else return (M.singleton x t)
+mgu tt@(VarTy x) t
+                    | flexible x = if t == VarTy x then return M.empty -- m empty es la identidad
+                                    else if x `elem` (ftv t) then Left (Occurs x t)
+                                    else return (M.singleton x t)
+                    | otherwise   = case t of
+                                      VarTy y -> if x == y then return M.empty else if flexible y then return (M.singleton y tt)
+                                                                                                  else Left (ErrorRigida x t)
+                                      _       -> Left (ErrorRigida x t)
 mgu t (VarTy x) = mgu (VarTy x) t
 mgu t1 t2 = Left (Mismatch t1 t2)
 
 
 unifyExpect :: MonadFD4 m => Pos -> Ty -> Ty -> m TySubst
 unifyExpect p t1 t2 = case mgu t1 t2 of
-  Left (Mismatch t1' t2') -> failPosFD4 p $ "No se puede unificar " ++ ppTy t1' ++ " con " ++ ppTy t2'
-  Left (Occurs x t) -> failPosFD4 p $ "No se puede unificar " ++ ppTy (VarTy x) ++ " con " ++ ppTy t
+  Left (Mismatch t1' t2') -> failPosFD4 p $ "No se puede unificar (type MISMATCH): " ++ ppTy t1' ++ " con " ++ ppTy t2'
+  Left (Occurs x t) -> failPosFD4 p $ "No se puede unificar (OCCURS CHECK): " ++ ppTy (VarTy x) ++ " con " ++ ppTy t
+  Left (ErrorRigida name t) -> failPosFD4 p $ "No se puede unificar (error de rígida): " ++ ppTy (VarTy name) ++ " con " ++ ppTy t
   Right s -> return s
 
 -- (id, Forall alfa. alfa -> alfa).
@@ -356,7 +369,24 @@ tcDecl (Decl p n (Forall xs ty) t) = do -- sabemos que del elab viene como monoT
                   let zonked = zonkTm (compose substTotal subst) inferedTm
 
                   let gen = generalize (applyEnv (compose substTotal subst) (tyEnv s)) (getTy zonked)
+                      (prettyGen, renombres) = decorar gen
 
-                  return (Decl p n gen zonked)
+                  return (Decl p n prettyGen (zonkTm renombres zonked))
         Just _  -> failPosFD4 p $ n ++" ya está declarado"
 
+convocados :: [String]
+convocados = nub
+  [ "Messi" ,"Martinez", "Musso", "Rulli", "Beltran"
+  , "Giay", "Balerdi", "Romero", "Martinez", "Medina", "Tagliafico"
+  , "Vega", "Gomez", "Palacios", "Otamendi"
+  , "Fernandez", "Mac Allister", "Barco", "Lo Celso", "Palacios", "De Paul"
+  , "Paz", "Mastantuono", "Soule", "Simeone", "Gonzalez", "Prestianni"
+  , "Fernandez", "Simon", "Andrada", "Flores"
+  , "Lopez", "Castro", "Alvarez", "Martinez", "Bussanich", "Gimenez"
+  ]
+
+decorar :: TyScheme -> (TyScheme, TySubst)
+decorar (Forall xs t) = (Forall ys (applyTy renombre t), renombre)
+  where
+    ys  = zipWith const convocados xs
+    renombre = M.fromList (zip xs (map VarTy ys))
