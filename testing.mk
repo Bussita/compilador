@@ -53,12 +53,15 @@ GOOD := $(filter-out $(EXCLUIDOS),$(GOOD))
 # wildcard para exigir que sea un archivo existente, y si cabal no dio un
 # ejecutable, lo buscamos directamente dentro de dist-newstyle (el más
 # reciente, por si hay builds de varios GHC).
-EXE	:= $(lastword $(shell cabal list-bin -v0 compiladores2026 2>/dev/null))
-ifeq ($(wildcard $(EXE)),)
-EXE	:= $(shell find dist-newstyle -type f -path '*/x/compiladores2026/build/compiladores2026/compiladores2026' 2>/dev/null | xargs ls -t 2>/dev/null | head -1)
+ifndef EXE
+  EXE := $(lastword $(shell cabal list-bin -v0 compiladores2026 2>/dev/null))
+  ifeq ($(wildcard $(EXE)),)
+    EXE := $(shell find dist-newstyle -type f -path '*/x/compiladores2026/build/compiladores2026/compiladores2026' 2>/dev/null | xargs ls -t 2>/dev/null | head -1)
+  endif
 endif
+
 ifeq ($(wildcard $(EXE)),)
-$(error No se encontró el ejecutable del compilador; ¿está compilado? (cabal build))
+  $(error No se encontró el ejecutable del compilador; ¿está compilado? (cabal build))
 endif
 VM	:= ./vm/macc
 CC  := gcc
