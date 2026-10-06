@@ -28,6 +28,8 @@ import Eval ( eval )
 import PPrint ( ppDecl )
 import MonadFD4
 import TypeChecker ( tcDecl )
+import Runtime
+import CEK
 
 -- | Parser de banderas
 parseMode :: Parser (Mode,Bool)
