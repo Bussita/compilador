@@ -35,7 +35,8 @@ import CEK
 parseMode :: Parser (Mode,Bool)
 parseMode = (,) <$>
       (flag' Typecheck ( long "typecheck" <> short 't' <> help "Chequear tipos e imprimir el término")
-      <|> flag Eval Eval (long "eval" <> short 'e' <> help "Evaluar programa")
+      <|> flag Eval Eval (long "eval" <> short 'e' <> help "Evaluar programa con máquina abstracta SOS.")
+      <|> flag' EvalCEK (long "cek" <> short 'c' <> help "Evaluar programa con máquina abstracta CEK.")
       )
    <*> pure False
 
@@ -76,8 +77,17 @@ loadFile f = do
 
 compileFile ::  MonadFD4 m => FilePath -> m ()
 compileFile f = do
+    m <- getMode 
     decls <- loadFile f
-    mapM_ handleDecl decls
+    mod <- mapM handleDecl decls
+    case m of
+      EvalCEK -> do
+                  let processed = map sacarMaybe mod
+                  let rtm = lower processed
+                  seek rtm [] []
+                  return ()
+      _       -> return ()
+    where sacarMaybe (Just ed) = ed
 
 parseIO ::  MonadFD4 m => String -> P a -> String -> m a
 parseIO filename p x = case runP p x filename of
@@ -89,7 +99,7 @@ evalDecl (Decl p x ty e) = do
     e' <- eval e
     return (Decl p x ty e')
 
-handleDecl ::  MonadFD4 m => SDecl -> m ()
+handleDecl ::  MonadFD4 m => SDecl -> m (Maybe (Decl TTerm))
 handleDecl (STypeDecl p name ty)
   | name == "Nat" || name == "Unit" =
     failPosFD4 p ("No se puede redefinir el tipo " ++ name)
@@ -100,6 +110,7 @@ handleDecl (STypeDecl p name ty)
         Nothing -> do
           ty' <- elabTy p ty
           addSyn name ty'
+          return Nothing
           
 handleDecl d = do
         m <- getMode
@@ -109,11 +120,16 @@ handleDecl d = do
               addLetDecl td
               ppterm <- ppDecl td
               printFD4 ppterm
+              return Nothing
           Eval -> do
               td <- typecheckDecl d
               ed <- evalDecl td
               addLetDecl ed
-
+              return Nothing
+          EvalCEK -> do
+              td <- typecheckDecl d
+              addLetDecl td
+              return (Just td)
       where
         typecheckDecl :: MonadFD4 m => SDecl -> m (Decl TTerm)
         typecheckDecl sd = elabDecl sd >>= tcDecl

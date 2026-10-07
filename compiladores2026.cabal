@@ -36,6 +36,8 @@ executable compiladores2026
         Parse
         Subst
         TypeChecker
+        CEK
+        Runtime
 
     ghc-options: 
         -threaded 

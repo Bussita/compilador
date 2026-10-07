@@ -64,12 +64,14 @@ seek (RFix t) p k = destroy (VClosFix p t) k
 destroy :: MonadFD4 m => Val -> Kont -> m Val
 destroy v [] = return v
 destroy v (fr : frs) = case (v, fr) of
-        (_, KPrint s) -> printFD4 (s ++ show v) >> destroy v frs
-        (VNat n, KBinOpL p op t2) -> seek t2 p ((KBinOpR op n) : frs)
-        (VNat n2, KBinOpR op n) -> destroy (op n n2) frs
+        (VNat n, KPrint s) -> printFD4 (s ++ show v) >> destroy v frs
+        (VNat n, KBinOpL p op t2) -> seek t2 p ((KBinOpR op v) : frs)
+        (VNat n2, KBinOpR Add (VNat n)) -> destroy (VNat (n + n2)) frs
+        (VNat n2, KBinOpR Sub (VNat n)) -> destroy (VNat (n - n2)) frs
         (VNat 0, KIfz p t1 t2) -> seek t1 p frs
         (VNat n, KIfz p t1 t2) -> seek t2 p frs
-        (_, KArg p valor) -> seek valor p (KClos v : frs)
+        (f@(VClosLam _ clos), KArg p arg) -> seek arg p (KClos f : frs)
+        (f@(VClosFix _ clos), KArg p arg) -> seek arg p (KClos f : frs)
         (_, KClos (VClosLam p t)) -> seek t ([v] ++ p) frs
         (_, KClos c@(VClosFix p t)) -> seek t ([c] ++ [v] ++ p) frs
         (VPair v1 v2, KFst) -> destroy v1 frs 

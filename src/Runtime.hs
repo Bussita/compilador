@@ -40,7 +40,7 @@ lower :: Module -> RTm
 lower = go []
   where
     go _  []                  = RUnit
-    go gs (Decl pos name ty body : ds) = RLet (lowerTm gs 0 body) (go (name : gs) ds) -- gs sera el listado de nombres globales que voy teniendo
+    go gs (Decl _ name _ body : ds) = RLet (lowerTm gs 0 body) (go (name : gs) ds) -- gs sera el listado de nombres globales que voy teniendo
 
 globalIndex :: Name -> [Name] -> Maybe Int
 globalIndex _ []       = Nothing
@@ -57,7 +57,7 @@ lowerTm gs d (V _ (Global x)) =
   case globalIndex x gs of        
     Just p  -> RV (d + p)
     Nothing -> error ("lower: global no declarada " ++ x)
-lowerTm gs d (Const _ c) = case c of
+lowerTm _ _ (Const _ c) = case c of
     CNat n  -> RNat n
     CUnit   -> RUnit
 lowerTm gs d (Lam _ _ _ (Sc1 t))     = RLam (lowerTm gs (d + 1) t)

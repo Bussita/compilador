@@ -82,6 +82,7 @@ data UnifyErr = Mismatch Ty Ty | Occurs Name Ty | ErrorRigida Name Ty
 -- Devuelve true si una variable de tipo es flexible (es decir, que la asigno el elaborador).
 -- Si devuelve false, es porque la variable fue anotada.
 flexible :: Name -> Bool
+flexible [] = True
 flexible (c:_) = c == '?'
 
 -- mgu es el alg de robinson 
@@ -118,9 +119,9 @@ unifyExpect p t1 t2 = case mgu t1 t2 of
 
 -- (id, Forall alfa. alfa -> alfa).
 infer :: MonadFD4 m => [(Name, TyScheme)] -> Term -> m (TySubst, TTerm)
-infer _ (Const p c@(CNat n)) = return (M.empty, Const (p, NatTy) c)
+infer _ (Const p c@(CNat _)) = return (M.empty, Const (p, NatTy) c)
 infer _ (Const p c@(CUnit))  = return (M.empty, Const (p, UnitTy) c) 
-infer _ t@(V p (Bound i)) = failPosFD4 p $ "Error al tratar de inferir el tipo de una variable ligada."
+infer _ (V p (Bound _)) = failPosFD4 p $ "Error al tratar de inferir el tipo de una variable ligada."
 infer env (V p (Free name)) = do
                                   let mscheme = lookupAux env name
                                   case mscheme of
@@ -128,7 +129,7 @@ infer env (V p (Free name)) = do
                                     Nothing     -> failPosFD4 p $ "Error variable libre sin esquema asociado."
                                   where
                                     lookupAux [] _ = Nothing
-                                    lookupAux ((nm, sch):xs) name = if name == nm then Just sch else lookupAux xs name
+                                    lookupAux ((nm, sch):xs) nombre = if nombre == nm then Just sch else lookupAux xs nombre
 
 infer env (V p (Global name)) = do
                                     let mscheme = lookupAux env name
@@ -137,7 +138,7 @@ infer env (V p (Global name)) = do
                                       Nothing     -> failPosFD4 p $ "Error variable global sin esquema asociado."
                                     where
                                     lookupAux [] _ = Nothing
-                                    lookupAux ((nm, sch):xs) name = if name == nm then Just sch else lookupAux xs name
+                                    lookupAux ((nm, sch):xs) nombre = if nombre == nm then Just sch else lookupAux xs nombre
 
 infer env (Lam p name ty sc) = do
                                       (s,ttm) <- infer ([(name, monoTy ty)] ++ env) (open name sc)
@@ -231,7 +232,6 @@ infer env (UnaryOp p op t) = do
 
 infer env (Fix p f fty x xty sc) = do
                                           (s1, ttm) <- infer ([(f, monoTy fty), (x,monoTy xty)] ++ env) (open2 f x sc)
-                                          let env2 = applyEnv s1 env
 
                                           fresh <- freshTyAux
 
@@ -358,17 +358,17 @@ domCod tt = case getTy tt of
 -- | 'tcDecl' chequea el tipo de una declaración contra el tipo declarado
 -- y la agrega al entorno de tipado de declaraciones globales
 tcDecl :: MonadFD4 m  => Decl Term -> m (Decl TTerm)
-tcDecl (Decl p n (Forall xs ty) t) = do -- sabemos que del elab viene como monoTy, es decir, forall [] ty
+tcDecl (Decl p n (Forall _ ty) t) = do -- sabemos que del elab viene como monoTy, es decir, forall [] ty
     --chequear si el nombre ya está declarado
     mty <- lookupTy n
     case mty of
         Nothing -> do  --no está declarado
                   s <- get
-                  (subst, inferedTm) <- infer (tyEnv s) t
-                  substTotal <- unifyExpect p (applyTy subst ty) (getTy inferedTm)
-                  let zonked = zonkTm (compose substTotal subst) inferedTm
+                  (sub, inferedTm) <- infer (tyEnv s) t
+                  substTotal <- unifyExpect p (applyTy sub ty) (getTy inferedTm)
+                  let zonked = zonkTm (compose substTotal sub) inferedTm
 
-                  let gen = generalize (applyEnv (compose substTotal subst) (tyEnv s)) (getTy zonked)
+                  let gen = generalize (applyEnv (compose substTotal sub) (tyEnv s)) (getTy zonked)
                       (prettyGen, renombres) = decorar gen
 
                   return (Decl p n prettyGen (zonkTm renombres zonked))
