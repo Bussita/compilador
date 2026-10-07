@@ -6,14 +6,14 @@ ejecutar los tests que corresponden de manera automática. Será requisito para 
 _merge requests_ que la pipeline se ejecute exitosamente.
 
 ## Pipeline
-Para su ejecución la pipeline utiliza la imagen de Docker `haskell:9.6`.
+Para su ejecución la pipeline utiliza una imagen de Docker local `compiladores:2026` hecha por la cátedra
+que trae la versión pública del compilador ya compilado incluidas sus dependencias para acelerar el proceso.
 
-Utiliza `cache` para acelerar la ejecución de subsiguientes pipelines y `artifacts` para acelerar
-la ejecución de subsiguientes _jobs_ dentro de la misma pipeline y dejar disponible para descargar
-los ejecutables producidos.
+Utiliza `cache` para acelerar la ejecución de subsiguientes builds y `artifact` para pasar lo que se
+buildeo a la etapa de testing.
 
 ## _Stages_
-El funcionamiento principal de la pipeline está dado por las dos stages que define: `build` y `test`.
+El funcionamiento principal de la pipeline está dado por dos stages: `build` y `test`.
 Cada stage define un job con el mismo nombre de la stage.
 
 ### build
@@ -23,7 +23,7 @@ y también podrá ser descargado desde GitLab una vez finalizada la pipeline.
 ### test
 Se encarga de ejecutar los tests correspondientes basándose en los _tags_ que hay disponible.
 
-Para esto primero decide los valores para `TESTDIRS` y `BACKENDS` en base a los tags de la siguiente
+Para esto primero se deciden los valores para `TESTDIRS` y `BACKENDS` en base a los tags de la siguiente
 manera:
 
 | Tag | Agrega a `TESTDIRS` | Agrega a `BACKENDS` |
@@ -44,12 +44,12 @@ manera:
 Y luego ejecuta los tests haciendo una llamada al comando `make`.
 
 ## Tags
-Para agregar un tag, por ejemplo `entrega/cek`, se pueden utilizar los siguientes comandos:
+Para agregar un tag, por ejemplo `entrega/tp4`, se pueden utilizar los siguientes comandos:
 ```code
-git tag entrega/cek
-git push origin entrega/cek
+git tag entrega/tp4
+git push origin entrega/tp4
 ```
-No hace falta que el tag apunte a un commit particular pero si notar que hace falta esté
+No hace falta que el tag apunte a un commit particular pero si notar que hace falta que esté
 especificado en el comando push porque sino no lo pushea.
 
 ## Verificación local

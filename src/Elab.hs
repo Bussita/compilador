@@ -139,7 +139,7 @@ elabTy _ SNatTy           = return NatTy
 elabTy _ SUnitTy          = return UnitTy
 elabTy p (SFunTy t u)     = FunTy   <$> elabTy p t <*> elabTy p u
 elabTy p (STupleTy t u)   = TupleTy <$> elabTy p t <*> elabTy p u
-elabTy p (SVarTy n)        = return (VarTy n)
+elabTy _ (SVarTy n)        = return (VarTy n)
 elabTy p (CustomType n)   = do
   mty <- lookupSyn n
   case mty of

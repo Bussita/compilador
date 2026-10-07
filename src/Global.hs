@@ -25,6 +25,7 @@ tyEnv g = map (\d -> (declName d, declTy d)) (glb g)
 data Mode =
     Typecheck
   | Eval
+  | EvalCEK
 data Conf = Conf {
     opt :: Bool,          --  ^ True, si estan habilitadas las optimizaciones.
     modo :: Mode
