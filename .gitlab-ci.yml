@@ -1,12 +1,14 @@
 # Pipeline de CI del compilador FD4.
 #
-# Dos etapas: build (cabal, con cache) y test (make test_all). Qué tests y
+# Dos etapas: build (cabal, con cache y artifact) y test (make test_all). Qué tests y
 # backends se corren depende de los tags de entrega del repo (ver tabla en
 # CI.md). La interfaz con el CI son los tags, no se debe editar este archivo
 # ni testing.mk
 
 default:
-  image: haskell:9.10.3
+  image:
+    name: compiladores:2026
+    pull_policy: never
 
 # La pipeline se triggerea manualmente desde la web o automáticamente por
 # cambios asociados a una merge request, a la branch default (main) o un tag.
@@ -19,35 +21,30 @@ workflow:
     - if: $CI_COMMIT_TAG
     - if: $CI_PIPELINE_SOURCE == "web"
 
-# Redirigir el store de Cabal al directorio del proyecto para poder cachearlo.
-variables:
-  CABAL_DIR: "$CI_PROJECT_DIR/.cabal-cache"
-
-# Cache invalidado sólo cuando cambian las dependencias declaradas en .cabal.
+# Cache de las builds intermedias
 cache:
-  key:
-    files:
-      - compiladores2026.cabal
   paths:
-    - .cabal-cache/
     - dist-newstyle/
 
-stages:
-  - build
-  - test
+stages: [build, test]
+
+# Imito el path de donde se buildeo en la imagen compiladores:2026
+variables:
+  GIT_CLONE_PATH: $CI_BUILDS_DIR/compilador
 
 build:
   stage: build
   before_script:
     - ghc --version
     - cabal --version
-    - cabal path
   script:
-    - cabal update
-    - cabal build all
+    - if [ ! -d "dist-newstyle" ]; then cp -r /opt/prebuilt/dist-newstyle .; fi
+    - cabal build all || (cabal update && cabal build all)
+    - mkdir -p bin
+    - cp "$(cabal list-bin -v0 compiladores2026)" bin/
   artifacts:
     paths:
-      - dist-newstyle/
+      - bin/
     expire_in: 1 hour
 
 # Lee los tags de entrega y construye TESTDIRS y BACKENDS para testing.mk.
@@ -55,6 +52,9 @@ build:
 test:
   stage: test
   needs: [build]
+  cache: [] # no hace falta la cache, aca usa el artifact
+  variables:
+    EXE: $CI_PROJECT_DIR/bin/compiladores2026
   script:
     - |
 

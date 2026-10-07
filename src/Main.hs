@@ -28,12 +28,15 @@ import Eval ( eval )
 import PPrint ( ppDecl )
 import MonadFD4
 import TypeChecker ( tcDecl )
+import Runtime
+import CEK
 
 -- | Parser de banderas
 parseMode :: Parser (Mode,Bool)
 parseMode = (,) <$>
       (flag' Typecheck ( long "typecheck" <> short 't' <> help "Chequear tipos e imprimir el término")
-      <|> flag Eval Eval (long "eval" <> short 'e' <> help "Evaluar programa")
+      <|> flag Eval Eval (long "eval" <> short 'e' <> help "Evaluar programa con máquina abstracta SOS.")
+      <|> flag' EvalCEK (long "cek" <> short 'c' <> help "Evaluar programa con máquina abstracta CEK.")
       )
    <*> pure False
 
@@ -74,8 +77,27 @@ loadFile f = do
 
 compileFile ::  MonadFD4 m => FilePath -> m ()
 compileFile f = do
+    m <- getMode
     decls <- loadFile f
-    mapM_ handleDecl decls
+    case m of
+      EvalCEK -> do
+                  processed <- buildModule decls
+                  let bigLet = lower processed
+                  seek bigLet [] []
+                  return () 
+      _       -> mapM_ handleDecl decls
+
+buildModule :: MonadFD4 m => [SDecl] -> m [Decl TTerm] 
+buildModule [] = return []
+buildModule (d:ds) = case d of
+                        STypeDecl _ _ _ -> do 
+                                            handleDecl d
+                                            buildModule ds
+                        _               -> do
+                                            td <- typecheckDecl d
+                                            addLetDecl td
+                                            rest <- buildModule ds
+                                            return (td : rest)
 
 parseIO ::  MonadFD4 m => String -> P a -> String -> m a
 parseIO filename p x = case runP p x filename of
@@ -112,6 +134,5 @@ handleDecl d = do
               ed <- evalDecl td
               addLetDecl ed
 
-      where
-        typecheckDecl :: MonadFD4 m => SDecl -> m (Decl TTerm)
-        typecheckDecl sd = elabDecl sd >>= tcDecl
+typecheckDecl :: MonadFD4 m => SDecl -> m (Decl TTerm)
+typecheckDecl sd = elabDecl sd >>= tcDecl
