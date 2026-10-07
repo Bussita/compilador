@@ -32,6 +32,7 @@ data RTm =
             | RPair RTm RTm
             | RFst RTm
             | RSnd RTm
+            deriving Show
 
 
 -- Module = [Decl TTerm]
@@ -63,7 +64,7 @@ lowerTm gs d (Lam _ _ _ (Sc1 t))     = RLam (lowerTm gs (d + 1) t)
 lowerTm gs d (App _ t1 t2)           = RApp (lowerTm gs d t1) (lowerTm gs d t2)
 lowerTm gs d (Print _ msg t)         = RPrint msg (lowerTm gs d t)
 lowerTm gs d (BinaryOp _ op t1 t2)   = RBinOp op (lowerTm gs d t1) (lowerTm gs d t2)
-lowerTm gs d (Fix _ _ _ (Sc2 t))     = RFix (lowerTm gs (d + 2) t)
+lowerTm gs d (Fix _ _ _ _ _ (Sc2 t))     = RFix (lowerTm gs (d + 2) t)
 lowerTm gs d (IfZ _ t1 t2 t3)        = RIfZ (lowerTm gs d t1) (lowerTm gs d t2) (lowerTm gs d t3)
 lowerTm gs d (Let _ _ _ t1 (Sc1 t2)) = RLet (lowerTm gs d t1) (lowerTm gs (d + 1) t2)
 lowerTm gs d (Tuple _ t1 t2)         = RPair (lowerTm gs d t1) (lowerTm gs d t2)

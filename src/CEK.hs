@@ -18,14 +18,14 @@ module CEK where
 
 import Lang 
 import Runtime
-import Control.Monad.FD4
+import MonadFD4
 
 data Frame = 
             KArg Env RTm
             | KClos Val
             | KIfz Env RTm RTm 
-            | KBinOpR BinOp Val
-            | KBinOpL Env BinOp RTm
+            | KBinOpR BinaryOp Val
+            | KBinOpL Env BinaryOp RTm
             | KPairL Env RTm -- p (□ , t)
             | KPairR Val     -- (v, □)
             | KFst
@@ -49,7 +49,7 @@ data Val =
 seek :: MonadFD4 m => RTm -> Env -> Kont -> m Val -- (p, x, t) 
 seek (RPrint msg t) p k = seek t p ( (KPrint msg) : k)
 seek (RBinOp op t1 t2) p k = seek t1 p ((KBinOpL p op t2) : k)
-seek (RIfz t1 t2 t3) p k = seek t1 p ((KIfz p t2 t3) : k)
+seek (RIfZ t1 t2 t3) p k = seek t1 p ((KIfz p t2 t3) : k)
 seek (RApp t1 t2) p k = seek t1 p ((KArg p t2) : k)
 seek (RV i) p k = if i < length p then destroy (p !! i) k else error "Index out of bounds"
 seek (RNat n) p k = destroy (VNat n) k
@@ -69,7 +69,7 @@ destroy v (fr : frs) = case (v, fr) of
         (VNat n2, KBinOpR op n) -> destroy (op n n2) frs
         (VNat 0, KIfz p t1 t2) -> seek t1 p frs
         (VNat n, KIfz p t1 t2) -> seek t2 p frs
-        (_, KArg p valor) -> seek t p (KClos v : frs)
+        (_, KArg p valor) -> seek valor p (KClos v : frs)
         (_, KClos (VClosLam p t)) -> seek t (p ++ [v]) frs
         (_, KClos c@(VClosFix p t)) -> seek t (p ++ [c] ++ [v]) frs
         (VPair v1 v2, KFst) -> destroy v1 frs 
