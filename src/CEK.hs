@@ -70,11 +70,11 @@ destroy v (fr : frs) = case (v, fr) of
         (VNat 0, KIfz p t1 t2) -> seek t1 p frs
         (VNat n, KIfz p t1 t2) -> seek t2 p frs
         (_, KArg p valor) -> seek valor p (KClos v : frs)
-        (_, KClos (VClosLam p t)) -> seek t (p ++ [v]) frs
-        (_, KClos c@(VClosFix p t)) -> seek t (p ++ [c] ++ [v]) frs
+        (_, KClos (VClosLam p t)) -> seek t ([v] ++ p) frs
+        (_, KClos c@(VClosFix p t)) -> seek t ([c] ++ [v] ++ p) frs
         (VPair v1 v2, KFst) -> destroy v1 frs 
         (VPair v1 v2, KSnd) -> destroy v2 frs 
         (_, KPairL p t) -> seek t p (KPairR v : frs)
         (_, KPairR v') -> destroy (VPair v v') frs
-        (_, KLet p t) -> seek t (p ++ [v]) frs
+        (_, KLet p t) -> seek t ([v] ++ p) frs
         _ -> failFD4 "Error en runtime"
