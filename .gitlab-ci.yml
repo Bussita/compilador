@@ -52,6 +52,9 @@ build:
 test:
   stage: test
   needs: [build]
+  # before_script:
+  #   - apt-get update
+  #   - apt-get install -y libgc-dev pkg-config
   cache: [] # no hace falta la cache, aca usa el artifact
   variables:
     EXE: $CI_PROJECT_DIR/bin/compiladores2026
@@ -72,8 +75,7 @@ test:
 
       BACKENDS="eval"
       has_tag "entrega/tp4"             && BACKENDS="$BACKENDS cek"
-      has_tag "entrega/tp5"             && { make -C vm; BACKENDS="$BACKENDS bc"; }
-      has_tag "entrega/tp5-opcional-vm" && BACKENDS="$BACKENDS bc_h"
+      has_tag "entrega/tp5"             && { make -C vm; BACKENDS="$BACKENDS bc_h bc"; }
       has_tag "entrega/tp6"             && BACKENDS="$BACKENDS cc"
       has_tag "entrega/optimizacion"    && BACKENDS="$BACKENDS opt eval_opt"
 

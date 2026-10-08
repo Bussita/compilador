@@ -36,8 +36,7 @@ manera:
 | `entrega/tp3`             | `tests/tp3`          |                            |
 | `entrega/tp3-opcional`    | `tests/tp3-opcional` |                            |
 | `entrega/tp4`             |                      | `cek`                      |
-| `entrega/tp5`             |                      | `bc` (VM C; compila `vm`)  |
-| `entrega/tp5-opcional-vm` |                      | `bc_h` (VM Haskell)        |
+| `entrega/tp5`             |                      | `bc_h` y `bc` (VM Haskell y C; compila `vm`) |
 | `entrega/tp6`             |                      | `cc`                       |
 | `entrega/optimizacion`    |                      | `opt eval_opt`             |
 
