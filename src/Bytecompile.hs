@@ -119,7 +119,7 @@ showBC = intercalate "; " . showOps
 -- Compilar el termino cerrado, sin consultar las declaraciones globales.
 -- Incluir todos los constructores de RTm: nucleo, Unit y pares.
 bcc :: MonadFD4 m => RTm -> m Bytecode
-bcc (RNat n) = return (co n)
+bcc (RNat n) = return (CONST : [n])
 bcc (RBinOp Add t u) = do 
                         c1 <- bcc t 
                         c2 <- bcc u 
@@ -135,7 +135,7 @@ bcc (RApp f e) = do
                   return (cf ++ ca ++ [CALL])
 bcc (RLam t)   = do
                   byteCode <- bcc t
-                  return ([FUNCTION] ++ co (length byteCode) ++ byteCode ++ [RETURN])
+                  return ([FUNCTION] ++ [length byteCode + 1] ++ byteCode ++ [RETURN])
 bcc (RLet t u) = do
                   c1 <- bcc t
                   c2 <- bcc u
@@ -151,19 +151,16 @@ bcc (RPair t u) = do
                     c2 <- bcc u
                     return (c1 ++ c2 ++ [PAIR])
 bcc RUnit = return [UNIT]
-bcc (RPrint [] t) = do
-                      c <- bcc t
-                      return ([PRINTN] ++ c)
 bcc (RPrint str t) = do
                       c <- bcc t
-                      return ([PRINT] ++ co (length str + 1) ++ string2bc str ++ [NULL] ++ c) -- string2bc convierte el null?
+                      return (c ++ [PRINT] ++ string2bc str ++ [NULL, PRINTN]) -- string2bc convierte el null?
 bcc (RIfZ c t u) = do
                     condCode <- bcc c
                     c1 <- bcc t
                     c2 <- bcc u
-                    let l1 = length c1
-                    let l2 = length c2 
-                    return (condCode ++ [IFZ] ++ co l1 ++ c2 ++ co l2 ++ [JUMP] ++ c1)
+                    let long1 = length c1
+                    let long2 = length c2 
+                    return (condCode ++ [IFZ] ++ [long1 + 2] ++ c1 ++ [JUMP] ++ [long2] ++ c2) -- aca sumamos 2 porque es la longitud de la primer rama, mas l2 y JUMP.
 bcc (RFix t)     = do
                     c <- bcc (RLam t)
                     return (c ++ [FIX])
@@ -215,10 +212,10 @@ runBC' (CONST:bs) env stack = case bs of
                                   (n : bs') -> runBC' bs' env (I n : stack)
                                   _ -> failFD4 "Se esperaba un entero para la constante. No debería llegar acá."
 runBC' (ADD : bs) env stack = case stack of
-                                  (I n1 : (I n2 : stack')) -> runBC' bs env (I (semBinaryOp ADD n1 n2) : stack')
+                                  (I n1 : (I n2 : stack')) -> runBC' bs env (I (semBinaryOp ADD n2 n1) : stack')
                                   _ -> failFD4 "Se esperaban dos naturales."
 runBC' (SUB : bs) env stack = case stack of
-                                  (I n1 : (I n2 : stack')) -> runBC' bs env (I (semBinaryOp SUB n1 n2) : stack')
+                                  (I n1 : (I n2 : stack')) -> runBC' bs env (I (semBinaryOp SUB n2 n1) : stack')
                                   _ -> failFD4 "Se esperaban dos naturales."
 runBC' (ACCESS : bs) env stack = case bs of 
                                     (i : bs') -> runBC' bs' env ( (env !! i) : stack)
@@ -246,13 +243,15 @@ runBC' (SND : bs) env stack = case stack of
                                 (VPair v1 v2 : stack') -> runBC' bs env (v2 : stack')
                                 _ -> failFD4 "Se esperaba una tupla en SND."
 runBC' (UNIT : bs) env stack = runBC' bs env (VUnit : stack)
-runBC' (PRINTN : bs) env stack = printFD4 ("[PRINTN] Se imprime el valor:" ++ show (head stack)) >> runBC' bs env stack
-runBC' (PRINT : (len : bs)) env stack = (liftIO . putStr) (bc2string (take (len-1) bs)) >> runBC' (drop len bs) env stack -- len es la long del string + 1
+runBC' (PRINTN : bs) env stack@(I n : stack') = printFD4 (show n) >> runBC' bs env stack
+runBC' (PRINT : bs) env stack = case break (== NULL) bs of
+  (msg, _:rest) -> (liftIO . putStr) (bc2string msg) >> runBC' rest env stack
 runBC' (FIX : bs) env stack = case stack of
                                 (Fun ef cf : stack') -> let efix = ((Fun efix cf) : ef) in runBC' bs env (Fun efix cf : stack')
                                 _ -> failFD4 "Error en FIX."
 runBC' (IFZ : (len :bs)) env (I v:stack) = if v == 0 then runBC' bs env stack else runBC' (drop len bs) env stack
-runBC' (JUMP : bs) env (I len : stack) = runBC' (drop len bs) env stack
+runBC' (JUMP : (len : bs)) env stack = runBC' (drop len bs) env stack
+runBC' (STOP : _ ) env stack = return ()
 
 semBinaryOp :: Opcode -> Int -> Int -> Int
 semBinaryOp ADD x y=  x + y
