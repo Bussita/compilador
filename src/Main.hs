@@ -31,12 +31,16 @@ import TypeChecker ( tcDecl )
 import Runtime
 import CEK
 
+import Bytecompile
+
 -- | Parser de banderas
 parseMode :: Parser (Mode,Bool)
 parseMode = (,) <$>
       (flag' Typecheck ( long "typecheck" <> short 't' <> help "Chequear tipos e imprimir el término")
       <|> flag Eval Eval (long "eval" <> short 'e' <> help "Evaluar programa con máquina abstracta SOS.")
       <|> flag' EvalCEK (long "cek" <> short 'c' <> help "Evaluar programa con máquina abstracta CEK.")
+      <|> flag' ByteCompile (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina.")
+      <|> flag' RunVM (long "runVM" <> short 'r' <> help "Ejecutar bytecode en la Macchina.")
       )
    <*> pure False
 
@@ -78,14 +82,29 @@ loadFile f = do
 compileFile ::  MonadFD4 m => FilePath -> m ()
 compileFile f = do
     m <- getMode
-    decls <- loadFile f
     case m of
       EvalCEK -> do
+                  decls <- loadFile f
                   processed <- buildModule decls
                   let bigLet = lower processed
                   seek bigLet [] []
-                  return () 
-      _       -> mapM_ handleDecl decls
+                  return ()
+      ByteCompile -> do
+                      decls <- loadFile f
+                      processed <- buildModule decls
+                      bc <- bytecompileModule processed
+                      liftIO (bcWrite bc (sacarExtension f ++ ".bc"))
+                      return ()
+      RunVM -> do
+                  bc <- liftIO (bcRead f)
+                  runBC bc
+      _       -> do
+                  decls <- loadFile f
+                  mapM_ handleDecl decls
+
+-- saca la extension fd4
+sacarExtension :: FilePath -> FilePath
+sacarExtension f = reverse (drop 4 (reverse f))
 
 buildModule :: MonadFD4 m => [SDecl] -> m [Decl TTerm] 
 buildModule [] = return []

@@ -16,7 +16,7 @@ module Bytecompile
  where
 
 import Lang
-import Runtime (RTm, lower)
+import Runtime
 import MonadFD4
 
 import qualified Data.ByteString.Lazy as BS
@@ -29,6 +29,12 @@ import Data.Char
 
 type Opcode = Int
 type Bytecode = [Int]
+
+type Env = [Val]
+
+data Val = I Int | VUnit | VPair Val Val
+          | Fun Env Bytecode | RA Env Bytecode
+          deriving Show
 
 newtype Bytecode32 = BC { un32 :: [Word32] }
 
@@ -113,8 +119,57 @@ showBC = intercalate "; " . showOps
 -- Compilar el termino cerrado, sin consultar las declaraciones globales.
 -- Incluir todos los constructores de RTm: nucleo, Unit y pares.
 bcc :: MonadFD4 m => RTm -> m Bytecode
-bcc _ = failFD4 "TP5: implementar la compilacion de RTm"
+bcc (RNat n) = return (co n)
+bcc (RBinOp Add t u) = do 
+                        c1 <- bcc t 
+                        c2 <- bcc u 
+                        return (c1 ++ c2 ++ [ADD])
+bcc (RBinOp Sub t u) = do
+                        c1 <- bcc t
+                        c2 <- bcc u 
+                        return (c1 ++ c2 ++ [SUB]) 
+bcc (RV i) = return (ACCESS : [i])
+bcc (RApp f e) = do 
+                  cf <- bcc f
+                  ca <- bcc e
+                  return (cf ++ ca ++ [CALL])
+bcc (RLam t)   = do
+                  byteCode <- bcc t
+                  return ([FUNCTION] ++ co (length byteCode) ++ byteCode ++ [RETURN])
+bcc (RLet t u) = do
+                  c1 <- bcc t
+                  c2 <- bcc u
+                  return (c1 ++ [SHIFT] ++ c2 ++ [DROP])  
+bcc (RFst t) = do
+                c <- bcc t
+                return (c ++ [FST])
+bcc (RSnd t) = do
+                c <- bcc t
+                return (c ++ [SND])
+bcc (RPair t u) = do
+                    c1 <- bcc t
+                    c2 <- bcc u
+                    return (c1 ++ c2 ++ [PAIR])
+bcc RUnit = return [UNIT]
+bcc (RPrint [] t) = do
+                      c <- bcc t
+                      return ([PRINTN] ++ c)
+bcc (RPrint str t) = do
+                      c <- bcc t
+                      return ([PRINT] ++ co (length str + 1) ++ string2bc str ++ [NULL] ++ c) -- string2bc convierte el null?
+bcc (RIfZ c t u) = do
+                    condCode <- bcc c
+                    c1 <- bcc t
+                    c2 <- bcc u
+                    let l1 = length c1
+                    let l2 = length c2 
+                    return (condCode ++ [IFZ] ++ co l1 ++ c2 ++ co l2 ++ [JUMP] ++ c1)
+bcc (RFix t)     = do
+                    c <- bcc (RLam t)
+                    return (c ++ [FIX])
 
+co :: Int -> Bytecode
+co n = [(CONST :: Int)] ++ [n]
 -- ord/chr devuelven los codepoints unicode, o en otras palabras
 -- la codificación UTF-32 del caracter.
 string2bc :: String -> Bytecode
@@ -152,4 +207,54 @@ bcRead filename = do
               else pure (map fromIntegral ws)
 
 runBC :: MonadFD4 m => Bytecode -> m ()
-runBC _ = failFD4 "TP5: implementar todas las instrucciones de la VM Haskell"
+runBC bc = runBC' bc [] []
+
+runBC' :: MonadFD4 m => Bytecode -> [Val] -> [Val] -> m ()
+runBC' [] _ _ = return ()
+runBC' (CONST:bs) env stack = case bs of
+                                  (n : bs') -> runBC' bs' env (I n : stack)
+                                  _ -> failFD4 "Se esperaba un entero para la constante. No debería llegar acá."
+runBC' (ADD : bs) env stack = case stack of
+                                  (I n1 : (I n2 : stack')) -> runBC' bs env (I (semBinaryOp ADD n1 n2) : stack')
+                                  _ -> failFD4 "Se esperaban dos naturales."
+runBC' (SUB : bs) env stack = case stack of
+                                  (I n1 : (I n2 : stack')) -> runBC' bs env (I (semBinaryOp SUB n1 n2) : stack')
+                                  _ -> failFD4 "Se esperaban dos naturales."
+runBC' (ACCESS : bs) env stack = case bs of 
+                                    (i : bs') -> runBC' bs' env ( (env !! i) : stack)
+                                    _         -> failFD4 "Variable fuera de rango"
+runBC' (CALL : bs) env stack = case stack of
+                                  (v : (Fun ef cf : stack')) -> runBC' cf (v : ef) (RA env bs : stack')
+                                  _ -> failFD4 "Error en ejecucion de CALL."
+runBC' (FUNCTION : (len : bs)) env stack = runBC' (drop len bs) env (Fun env (take len bs) : stack)
+runBC' (RETURN : _) _ stack = case stack of
+                                  (v : (RA env code : stack')) -> runBC' code env (v:stack')
+                                  _ -> failFD4 "Fallo al retornar la función."
+runBC' (SHIFT : bs) env stack = case stack of
+                                  (v : stack') -> runBC' bs (v:env) stack'
+                                  _ -> failFD4 "Fallo: stack vacio al shiftear"
+runBC' (DROP : bs) env stack = case env of
+                                  (v : env') -> runBC' bs env' stack
+                                  _ -> failFD4 "RARO: ENTORNO VACIO."
+runBC' (PAIR : bs) env stack = case stack of
+                                  (v2 : (v1 : stack')) -> runBC' bs env (VPair v1 v2 : stack')
+                                  _ -> failFD4 "Error al evaluar tupla."
+runBC' (FST : bs) env stack = case stack of
+                                (VPair v1 v2 :stack') -> runBC' bs env (v1 : stack')
+                                _ -> failFD4 "Se esperaba una tupla en FST."
+runBC' (SND : bs) env stack = case stack of
+                                (VPair v1 v2 : stack') -> runBC' bs env (v2 : stack')
+                                _ -> failFD4 "Se esperaba una tupla en SND."
+runBC' (UNIT : bs) env stack = runBC' bs env (VUnit : stack)
+runBC' (PRINTN : bs) env stack = printFD4 ("[PRINTN] Se imprime el valor:" ++ show (head stack)) >> runBC' bs env stack
+runBC' (PRINT : (len : bs)) env stack = (liftIO . putStr) (bc2string (take (len-1) bs)) >> runBC' (drop len bs) env stack -- len es la long del string + 1
+runBC' (FIX : bs) env stack = case stack of
+                                (Fun ef cf : stack') -> let efix = ((Fun efix cf) : ef) in runBC' bs env (Fun efix cf : stack')
+                                _ -> failFD4 "Error en FIX."
+runBC' (IFZ : (len :bs)) env (I v:stack) = if v == 0 then runBC' bs env stack else runBC' (drop len bs) env stack
+runBC' (JUMP : bs) env (I len : stack) = runBC' (drop len bs) env stack
+
+semBinaryOp :: Opcode -> Int -> Int -> Int
+semBinaryOp ADD x y=  x + y
+semBinaryOp SUB x y = max 0 (x - y)
+semBinaryOp _ _ _ = 0
