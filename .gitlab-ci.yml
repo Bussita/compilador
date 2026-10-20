@@ -42,9 +42,11 @@ build:
     - cabal build all || (cabal update && cabal build all)
     - mkdir -p bin
     - cp "$(cabal list-bin -v0 compiladores2026)" bin/
+    - if [ -d "vm" ]; then make -C vm; fi
   artifacts:
     paths:
       - bin/
+      - vm/macc
     expire_in: 1 hour
 
 # Lee los tags de entrega y construye TESTDIRS y BACKENDS para testing.mk.
@@ -52,9 +54,6 @@ build:
 test:
   stage: test
   needs: [build]
-  # before_script:
-  #   - apt-get update
-  #   - apt-get install -y libgc-dev pkg-config
   cache: [] # no hace falta la cache, aca usa el artifact
   variables:
     EXE: $CI_PROJECT_DIR/bin/compiladores2026
@@ -65,6 +64,7 @@ test:
 
       has_tag() { git tag --list "$1" | grep -q .; }
 
+      rm -r tests && ln -s /tests tests
       TESTDIRS="tests/base"
       has_tag "entrega/tp1"          && TESTDIRS="$TESTDIRS tests/tp1"
       has_tag "entrega/tp1-opcional" && TESTDIRS="$TESTDIRS tests/tp1-opcional"
@@ -75,7 +75,7 @@ test:
 
       BACKENDS="eval"
       has_tag "entrega/tp4"             && BACKENDS="$BACKENDS cek"
-      has_tag "entrega/tp5"             && { make -C vm; BACKENDS="$BACKENDS bc_h bc"; }
+      has_tag "entrega/tp5"             && BACKENDS="$BACKENDS bc_h bc";
       has_tag "entrega/tp6"             && BACKENDS="$BACKENDS cc"
       has_tag "entrega/optimizacion"    && BACKENDS="$BACKENDS opt eval_opt"
 
