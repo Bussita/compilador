@@ -24,7 +24,6 @@ STATIC_ASSERT(sizeof (int) >= sizeof (uint32_t));
 /* Habilitar impresión de traza? */
 #define TRACE 0
 
-// prueba
 enum {
 	RETURN   = 1,
 	CONST    = 2,
