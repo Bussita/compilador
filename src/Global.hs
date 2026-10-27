@@ -26,6 +26,7 @@ data Mode =
     Typecheck
   | Eval
   | EvalCEK
+  | StatsCEK
   | ByteCompile
   | RunVM
 data Conf = Conf {

@@ -1,0 +1,3 @@
+let rec suma (n : Nat) : Nat =
+ifz n then 0 else n + suma (n - 1)
+let res : Nat = suma 20000
