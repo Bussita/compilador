@@ -75,7 +75,8 @@ test:
 
       BACKENDS="eval"
       has_tag "entrega/tp4"             && BACKENDS="$BACKENDS cek"
-      has_tag "entrega/tp5"             && BACKENDS="$BACKENDS bc_h bc";
+      # touch vm/macc para que el timestamp sea más reciente que el de vm/macc.h y no lo recompile
+      has_tag "entrega/tp5"             && { touch vm/macc ; BACKENDS="$BACKENDS bc_h bc"; }
       has_tag "entrega/tp6"             && BACKENDS="$BACKENDS cc"
       has_tag "entrega/optimizacion"    && BACKENDS="$BACKENDS opt eval_opt"
 
