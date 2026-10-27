@@ -256,7 +256,7 @@ tupleBody = do
   return (STuple i t1 t2)
 
 parensOptions :: P STerm
-parensOptions = (try tupleBody <|> expr) <|> (flip SConst <$> (return CUnit) <*> getPos)
+parensOptions = try tupleBody <|> expr <|> (flip SConst <$> (return CUnit) <*> getPos)
 
 -- | Parser de términos
 tm :: P STerm

@@ -38,6 +38,7 @@ executable compiladores2026
         TypeChecker
         CEK
         Runtime
+        Bytecompile
 
     ghc-options: 
         -threaded 
