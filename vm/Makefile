@@ -1,5 +1,5 @@
 CC ?= cc
-CFLAGS ?= -O2 -Wall -Wextra -std=c11
+CFLAGS ?= -g -O2 -Wall -Wextra -std=c11
 GC_CFLAGS := $(shell pkg-config --cflags bdw-gc)
 GC_LIBS := $(shell pkg-config --libs bdw-gc)
 

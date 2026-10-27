@@ -24,6 +24,7 @@ STATIC_ASSERT(sizeof (int) >= sizeof (uint32_t));
 /* Habilitar impresión de traza? */
 #define TRACE 0
 
+// prueba
 enum {
 	RETURN   = 1,
 	CONST    = 2,
@@ -206,8 +207,16 @@ void run(code init_c)
 		/* Consumimos un opcode y lo inspeccionamos. */
 		switch(*c++) {
 		case ACCESS: {
-			/* implementame */
-			abort();
+			int index = *c++;
+			env head = e;
+			for (int i = 0; head != NULL; i++){
+				if (i == index){
+					*s++ = head->v;
+					break;
+				}
+				head = head->next;
+			}
+			break;
 		}
 
 		case CONST: {
@@ -329,13 +338,53 @@ void run(code init_c)
 			break;
 		}
 
-		case JUMP:   /* Salto desde despues del operando, en palabras. */
-		case IFZ:    /* Desapilar condicion; saltar si no es cero. */
-		case UNIT:   /* Apilar un value inicializado en cero. */
-		case PAIR:   /* Desapilar snd y fst; reservar struct pair. */
-		case FST:    /* Reemplazar el par por su primera componente. */
-		case SND: {  /* Reemplazar el par por su segunda componente. */
-			quit("Instruccion pendiente del TP5: %u", c[-1]);
+		case JUMP: {
+		/* Salto desde despues del operando, en palabras. */
+			uint32_t len = *c++;
+				c += len;
+			break;
+		}
+		case IFZ:  {
+		/* Desapilar condicion; saltar si no es cero. */
+			uint32_t len = *c++;
+			uint32_t cond = (*--s).i;
+
+			if (cond == 0){
+				break;
+			}else{
+				c += len;
+				break;
+			}
+			break; // no deberia llegar acá.
+		}
+			
+		case UNIT:  {
+		/* Apilar un value inicializado en cero. */
+			*s++ = (value){.i = 0};
+			break;
+		}
+		case PAIR:  {
+		/* Desapilar snd y fst; reservar struct pair. */
+			value snd = *--s;
+			value fst = *--s;
+
+			struct pair* p = GC_malloc(sizeof(struct pair));
+			p->fst = fst;
+			p->snd = snd;
+			*s++ = (value){.pair = p};
+			break;
+		}
+		case FST:  {  
+		/* Reemplazar el par por su primera componente. */
+			struct pair* p = (*--s).pair;
+			*s++ = p->fst;
+			break;
+		}
+		case SND: {  
+		/* Reemplazar el par por su segunda componente. */
+			struct pair* p = (*--s).pair;
+			*s++ = p->snd;
+			break;
 		}
 
 		case STOP: {
@@ -343,13 +392,14 @@ void run(code init_c)
 		}
 
 		case SHIFT: {
-			/* implementame */
-			abort();
+			value v = *--s;
+			e = env_push(e,v);
+			break;
 		}
 
 		case DROP: {
-			/* implementame */
-			abort();
+			e = e->next;
+			break;
 		}
 
 		case PRINTN: {
