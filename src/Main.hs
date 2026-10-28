@@ -39,7 +39,6 @@ parseMode = (,) <$>
       (flag' Typecheck ( long "typecheck" <> short 't' <> help "Chequear tipos e imprimir el término")
       <|> flag Eval Eval (long "eval" <> short 'e' <> help "Evaluar programa con máquina abstracta SOS.")
       <|> flag' EvalCEK (long "cek" <> short 'c' <> help "Evaluar programa con máquina abstracta CEK.")
-      <|> flag' StatsCEK (long "stats" <> short 's' <> help "Imprimir estadísticas para la máquina abstracta CEK.")
       <|> flag' ByteCompile (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina.")
       <|> flag' RunVM (long "runVM" <> short 'r' <> help "Ejecutar bytecode en la Macchina.")
       )
@@ -88,14 +87,7 @@ compileFile f = do
                   decls <- loadFile f
                   processed <- buildModule decls
                   let bigLet = lower processed
-                  seek bigLet [] [] 0 0 0
-                  return ()
-      StatsCEK -> do
-                  decls <- loadFile f
-                  processed <- buildModule decls
-                  let bigLet = lower processed
-                  (v,ct,profMax) <- seek bigLet [] [] 0 0 0
-                  liftIO (hPutStrLn stderr ("Cantidad de trancisiones: " ++ show ct ++ " Profundidad máxima alcanzada: " ++ show profMax))
+                  seek bigLet [] []
                   return ()
       ByteCompile -> do
                       decls <- loadFile f
