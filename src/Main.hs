@@ -39,6 +39,7 @@ parseMode = (,) <$>
       (flag' Typecheck ( long "typecheck" <> short 't' <> help "Chequear tipos e imprimir el término")
       <|> flag Eval Eval (long "eval" <> short 'e' <> help "Evaluar programa con máquina abstracta SOS.")
       <|> flag' EvalCEK (long "cek" <> short 'c' <> help "Evaluar programa con máquina abstracta CEK.")
+      <|> flag' StatsCEK (long "stats" <> short 's' <> help "Estadísticas de máquina abstracta CEK.")
       <|> flag' ByteCompile (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina.")
       <|> flag' RunVM (long "runVM" <> short 'r' <> help "Ejecutar bytecode en la Macchina.")
       )
@@ -87,7 +88,16 @@ compileFile f = do
                   decls <- loadFile f
                   processed <- buildModule decls
                   let bigLet = lower processed
-                  seek bigLet [] []
+                  seek bigLet [] [] 0
+                  return ()
+      StatsCEK -> do -- evaluamos pero luego mostramos las estadísticas.
+                  decls <- loadFile f
+                  processed <- buildModule decls
+                  let bigLet = lower processed
+                  seek bigLet [] [] 0
+                  t <- getTransitions
+                  d <- getDepth
+                  printFD4 ("Cantidad de transiciones: " ++ show t ++ " / Profundidad máxima: " ++ show d)
                   return ()
       ByteCompile -> do
                       decls <- loadFile f

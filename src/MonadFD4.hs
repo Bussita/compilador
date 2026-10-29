@@ -33,6 +33,10 @@ module MonadFD4 (
   freshTy,
   freshTyAux,
   decrementFreshTypes,
+  countTransition,
+  newMaxDepth,
+  getTransitions,
+  getDepth,
   MonadFD4,
   module Control.Monad.Except,
   module Control.Monad.State)
@@ -133,6 +137,21 @@ addSyn name ty = modify (\s -> s { nameMap = (name, ty) : nameMap s })
 lookupSyn :: MonadFD4 m => Name -> m (Maybe Ty)
 lookupSyn name = gets (lookup name . nameMap)
 
+-- Helpers para las estadísticas.
+countTransition :: MonadFD4 m => m ()
+countTransition = modify (\s -> s {transitions = (transitions s) + 1})
+
+newMaxDepth :: MonadFD4 m => Int -> m ()
+newMaxDepth d = modify (\s -> if d >= (maxDepth s) then s { maxDepth = d } else s)
+
+getTransitions :: MonadFD4 m => m Int
+getTransitions = do
+                  s <- get
+                  return (transitions s)
+getDepth :: MonadFD4 m => m Int
+getDepth = do
+            s <- get
+            return (maxDepth s)
 ----
 -- Importante, no eta-expandir porque GHC no hace una
 -- eta-contracción de sinónimos de tipos
