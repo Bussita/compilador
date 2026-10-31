@@ -41,6 +41,7 @@ parseMode = (,) <$>
       <|> flag' EvalCEK (long "cek" <> short 'c' <> help "Evaluar programa con máquina abstracta CEK.")
       <|> flag' ByteCompile (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina.")
       <|> flag' RunVM (long "runVM" <> short 'r' <> help "Ejecutar bytecode en la Macchina.")
+      <|> flag' ByteCompileOptimizado (long "bytecompileopt" <> short 'o' <> help "Ejecutar bytecode en la Macchina optimizada (opcional).")
       )
    <*> pure False
 
@@ -93,6 +94,12 @@ compileFile f = do
                       decls <- loadFile f
                       processed <- buildModule decls
                       bc <- bytecompileModule processed
+                      liftIO (bcWrite bc (sacarExtension f ++ ".bc"))
+                      return ()
+      ByteCompileOptimizado -> do
+                      decls <- loadFile f
+                      processed <- buildModule decls
+                      bc <- bytecompileModuleOptimizado processed
                       liftIO (bcWrite bc (sacarExtension f ++ ".bc"))
                       return ()
       RunVM -> do
