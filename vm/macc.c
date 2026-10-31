@@ -45,6 +45,7 @@ enum {
 	FST      = 18,
 	SND      = 19,
 	UNIT     = 20,
+	TAILCALL = 21
 };
 
 #define quit(...)							\
@@ -412,6 +413,20 @@ void run(code init_c)
 			wchar_t wc;
 			while ((wc = *c++))
 				putwchar(wc);
+
+			break;
+		}
+
+		case TAILCALL: {
+			
+			value arg = *--s;
+			value fun = *--s;
+
+			/* Cambiamos al entorno de la clausura, agregando arg */
+			e = env_push(fun.clo.clo_env, arg);
+
+			/* Saltamos! */
+			c = fun.clo.clo_body;
 
 			break;
 		}

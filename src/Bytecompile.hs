@@ -84,6 +84,7 @@ pattern PAIR     = 17
 pattern FST      = 18
 pattern SND      = 19
 pattern UNIT     = 20
+pattern TAILCALL = 21
 
 --función util para debugging: muestra el Bytecode de forma más legible.
 showOps :: Bytecode -> [String]
@@ -134,8 +135,8 @@ bcc (RApp f e) = do
                   ca <- bcc e
                   return (cf ++ ca ++ [CALL])
 bcc (RLam t)   = do
-                  byteCode <- bcc t
-                  return ([FUNCTION] ++ [length byteCode + 1] ++ byteCode ++ [RETURN])
+                  byteCode <- btt t
+                  return ([FUNCTION] ++ [length byteCode ] ++ byteCode )
 bcc (RLet t u) = do
                   c1 <- bcc t
                   c2 <- bcc u
@@ -162,8 +163,30 @@ bcc (RIfZ c t u) = do
                     let long2 = length c2 
                     return (condCode ++ [IFZ] ++ [long1 + 2] ++ c1 ++ [JUMP] ++ [long2] ++ c2) -- aca sumamos 2 porque es la longitud de la primer rama, mas l2 y JUMP.
 bcc (RFix t)     = do
-                    c <- bcc (RLam t)
+                    c <- bcc (RLam t) -- genio !!!
                     return (c ++ [FIX])
+
+btt :: MonadFD4 m => RTm -> m Bytecode
+
+btt (RApp f a) = do
+                  fc <- bcc f
+                  ac <- bcc a
+                  return (fc ++ ac ++ [TAILCALL])
+btt (RLet t u) = do
+                  tc <- bcc t
+                  ut <- btt u
+                  return (tc ++ [SHIFT] ++ ut)
+btt (RIfZ c t u) = do
+                    condCode <- bcc c
+                    c1 <- btt t
+                    c2 <- btt u
+                    let l = length c1
+                    return (condCode ++ [IFZ, l] ++ c1 ++ c2 )
+
+btt t          = do
+                  tc <- bcc t
+                  return (tc ++ [RETURN])
+
 
 co :: Int -> Bytecode
 co n = [(CONST :: Int)] ++ [n]
@@ -252,6 +275,9 @@ runBC' (FIX : bs) env stack = case stack of
 runBC' (IFZ : (len :bs)) env (I v:stack) = if v == 0 then runBC' bs env stack else runBC' (drop len bs) env stack
 runBC' (JUMP : (len : bs)) env stack = runBC' (drop len bs) env stack
 runBC' (STOP : _ ) env stack = return ()
+
+runBC' (TAILCALL : bs) env stack = case stack of
+                                  (v : (Fun ef cf : stack')) -> runBC' cf (v : ef) stack'
 
 semBinaryOp :: Opcode -> Int -> Int -> Int
 semBinaryOp ADD x y=  x + y
