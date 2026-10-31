@@ -100,7 +100,7 @@ compileFile f = do
                       decls <- loadFile f
                       processed <- buildModule decls
                       bc <- bytecompileModuleOptimizado processed
-                      liftIO (bcWrite bc (sacarExtension f ++ ".bc"))
+                      liftIO (bcWrite bc (sacarExtension f ++ ".opt.bc"))
                       return ()
       RunVM -> do
                   bc <- liftIO (bcRead f)
