@@ -1,0 +1,7 @@
+let rec g (n : Nat) : Nat =
+  ifz n then 0
+  else g (n - 1)
+
+let h (n : Nat) : Nat = 1 + g n
+
+let r : Nat = print "h 1000 = " (h 1000)

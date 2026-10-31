@@ -112,6 +112,7 @@ showOps (op:cs) = name op : showOps cs
     name FST = "FST"
     name SND = "SND"
     name UNIT = "UNIT"
+    name TAILCALL = "TAILCALL"
     name n = show n
 
 showBC :: Bytecode -> String
