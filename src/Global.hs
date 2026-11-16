@@ -28,6 +28,7 @@ data Mode =
   | EvalCEK
   | ByteCompile
   | RunVM
+  | ByteCompileOptimizado
 data Conf = Conf {
     opt :: Bool,          --  ^ True, si estan habilitadas las optimizaciones.
     modo :: Mode

@@ -1,0 +1,5 @@
+let rec cuenta (n : Nat) : Nat =
+  ifz n then 0
+  else let m : Nat = n - 1 in cuenta m
+
+let r : Nat = print "cuenta 1000 = " (cuenta 1000)

@@ -24,6 +24,7 @@ STATIC_ASSERT(sizeof (int) >= sizeof (uint32_t));
 /* Habilitar impresión de traza? */
 #define TRACE 0
 
+// prueba
 enum {
 	RETURN   = 1,
 	CONST    = 2,
@@ -44,6 +45,7 @@ enum {
 	FST      = 18,
 	SND      = 19,
 	UNIT     = 20,
+	TAILCALL = 21
 };
 
 #define quit(...)							\
@@ -168,7 +170,12 @@ void run(code init_c)
 	 * Que es igual a s = s - 1; v = *s
 	 */
 
+	// Maximo de la pila
+	 static size_t max_depth = 0;
+
 	while (1) {
+		size_t depth = s - stack;
+		if(depth > max_depth) max_depth = depth;
 		/* Si se llenó la pila, duplicamos su tamaño. */
 		if (s == stack + stack_size) {
 			int offset = s - stack;
@@ -387,6 +394,7 @@ void run(code init_c)
 		}
 
 		case STOP: {
+			fprintf(stderr, "Max stack: %zu \n", max_depth);
 			return;
 		}
 
@@ -411,6 +419,20 @@ void run(code init_c)
 			wchar_t wc;
 			while ((wc = *c++))
 				putwchar(wc);
+
+			break;
+		}
+
+		case TAILCALL: {
+			
+			value arg = *--s;
+			value fun = *--s;
+
+			/* Cambiamos al entorno de la clausura, agregando arg */
+			e = env_push(fun.clo.clo_env, arg);
+
+			/* Saltamos! */
+			c = fun.clo.clo_body;
 
 			break;
 		}

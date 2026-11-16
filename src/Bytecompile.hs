@@ -12,7 +12,7 @@ Este módulo permite compilar módulos a la Macchina. También provee
 una implementación de la Macchina para ejecutar el bytecode.
 -}
 module Bytecompile
-  (Bytecode, runBC, bcWrite, bcRead, bytecompileModule, showBC)
+  (Bytecode, runBC, bcWrite, bcRead, bytecompileModule, showBC, bytecompileModuleOptimizado)
  where
 
 import Lang
@@ -84,6 +84,7 @@ pattern PAIR     = 17
 pattern FST      = 18
 pattern SND      = 19
 pattern UNIT     = 20
+pattern TAILCALL = 21
 
 --función util para debugging: muestra el Bytecode de forma más legible.
 showOps :: Bytecode -> [String]
@@ -111,6 +112,7 @@ showOps (op:cs) = name op : showOps cs
     name FST = "FST"
     name SND = "SND"
     name UNIT = "UNIT"
+    name TAILCALL = "TAILCALL"
     name n = show n
 
 showBC :: Bytecode -> String
@@ -134,8 +136,8 @@ bcc (RApp f e) = do
                   ca <- bcc e
                   return (cf ++ ca ++ [CALL])
 bcc (RLam t)   = do
-                  byteCode <- bcc t
-                  return ([FUNCTION] ++ [length byteCode + 1] ++ byteCode ++ [RETURN])
+                  byteCode <- btt t
+                  return ([FUNCTION] ++ [length byteCode ] ++ byteCode )
 bcc (RLet t u) = do
                   c1 <- bcc t
                   c2 <- bcc u
@@ -162,8 +164,78 @@ bcc (RIfZ c t u) = do
                     let long2 = length c2 
                     return (condCode ++ [IFZ] ++ [long1 + 2] ++ c1 ++ [JUMP] ++ [long2] ++ c2) -- aca sumamos 2 porque es la longitud de la primer rama, mas l2 y JUMP.
 bcc (RFix t)     = do
-                    c <- bcc (RLam t)
+                    c <- bcc (RLam t) -- genio !!!
                     return (c ++ [FIX])
+
+bccSinOpt :: MonadFD4 m => RTm -> m Bytecode
+bccSinOpt (RNat n) = return (CONST : [n])
+bccSinOpt (RBinOp Add t u) = do 
+                        c1 <- bccSinOpt t 
+                        c2 <- bccSinOpt u 
+                        return (c1 ++ c2 ++ [ADD])
+bccSinOpt (RBinOp Sub t u) = do
+                        c1 <- bccSinOpt t
+                        c2 <- bccSinOpt u 
+                        return (c1 ++ c2 ++ [SUB]) 
+bccSinOpt (RV i) = return (ACCESS : [i])
+bccSinOpt (RApp f e) = do 
+                  cf <- bccSinOpt f
+                  ca <- bccSinOpt e
+                  return (cf ++ ca ++ [CALL])
+bccSinOpt (RLam t)   = do
+                  byteCode <- bccSinOpt t
+                  return ([FUNCTION] ++ [length byteCode + 1] ++ byteCode ++ [RETURN])
+bccSinOpt (RLet t u) = do
+                  c1 <- bccSinOpt t
+                  c2 <- bccSinOpt u
+                  return (c1 ++ [SHIFT] ++ c2 ++ [DROP])  
+bccSinOpt (RFst t) = do
+                c <- bccSinOpt t
+                return (c ++ [FST])
+bccSinOpt (RSnd t) = do
+                c <- bccSinOpt t
+                return (c ++ [SND])
+bccSinOpt (RPair t u) = do
+                    c1 <- bccSinOpt t
+                    c2 <- bccSinOpt u
+                    return (c1 ++ c2 ++ [PAIR])
+bccSinOpt RUnit = return [UNIT]
+bccSinOpt (RPrint str t) = do
+                      c <- bccSinOpt t
+                      return (c ++ [PRINT] ++ string2bc str ++ [NULL, PRINTN]) -- string2bc convierte el null?
+bccSinOpt (RIfZ c t u) = do
+                    condCode <- bccSinOpt c
+                    c1 <- bccSinOpt t
+                    c2 <- bccSinOpt u
+                    let long1 = length c1
+                    let long2 = length c2 
+                    return (condCode ++ [IFZ] ++ [long1 + 2] ++ c1 ++ [JUMP] ++ [long2] ++ c2) -- aca sumamos 2 porque es la longitud de la primer rama, mas l2 y JUMP.
+bccSinOpt (RFix t)     = do
+                    c <- bccSinOpt (RLam t)
+                    return (c ++ [FIX])
+
+
+btt :: MonadFD4 m => RTm -> m Bytecode
+
+btt (RApp f a) = do
+                  fc <- bcc f
+                  ac <- bcc a
+                  return (fc ++ ac ++ [TAILCALL])
+btt (RLet t u) = do
+                  tc <- bcc t
+                  ut <- btt u
+                  return (tc ++ [SHIFT] ++ ut)
+btt (RIfZ c t u) = do
+                    condCode <- bcc c
+                    c1 <- btt t
+                    c2 <- btt u
+                    let l = length c1
+                    return (condCode ++ [IFZ, l] ++ c1 ++ c2 )
+
+btt t          = do
+                  tc <- bcc t
+                  return (tc ++ [RETURN])
+
 
 co :: Int -> Bytecode
 co n = [(CONST :: Int)] ++ [n]
@@ -177,9 +249,14 @@ bc2string = map chr
 
 bytecompileModule :: MonadFD4 m => Module -> m Bytecode
 bytecompileModule m = do
-  code <- bcc (lower m)
+  code <- bccSinOpt (lower m)
   pure (code ++ [STOP])
 -- No evaluar las declaraciones antes de compilar: duplicaria sus efectos.
+
+bytecompileModuleOptimizado :: MonadFD4 m => Module -> m Bytecode
+bytecompileModuleOptimizado m = do
+  code <- bcc (lower m)
+  pure (code ++ [STOP])
 
 -- | Toma un bytecode, lo codifica y lo escribe un archivo
 bcWrite :: Bytecode -> FilePath -> IO ()
@@ -252,6 +329,9 @@ runBC' (FIX : bs) env stack = case stack of
 runBC' (IFZ : (len :bs)) env (I v:stack) = if v == 0 then runBC' bs env stack else runBC' (drop len bs) env stack
 runBC' (JUMP : (len : bs)) env stack = runBC' (drop len bs) env stack
 runBC' (STOP : _ ) env stack = return ()
+
+runBC' (TAILCALL : bs) env stack = case stack of
+                                  (v : (Fun ef cf : stack')) -> runBC' cf (v : ef) stack'
 
 semBinaryOp :: Opcode -> Int -> Int -> Int
 semBinaryOp ADD x y=  x + y

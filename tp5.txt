@@ -1,0 +1,142 @@
+test                               n    sin_opt    con_opt 
+601-countdown                    100        103          4
+601-countdown                   1000       1003          4
+601-countdown                  10000      10003          4
+803-tailcall-cuenta              100        102          3
+803-tailcall-cuenta             1000       1002          3
+803-tailcall-cuenta            10000      10002          3
+804-tailcall-otra-funcion        100        105          4
+804-tailcall-otra-funcion       1000       1005          4
+804-tailcall-otra-funcion      10000      10005          4
+805-llamada-no-de-cola           100        105          6
+805-llamada-no-de-cola          1000       1005          6
+805-llamada-no-de-cola         10000      10005          6
+
+Esto lo hicimos con un script de bash, vemos como se refleja que el tamaño de la pila
+es efectivamente O(n) sin optimización y O(1) con.
+
+También vimos los distintos tamaños de pila de todos los tests, ya que printeamos el tamaño máximo de la pila al ejecutar el bytecode correspondiente a STOP.
+En la mayoría de los tests vimos que no cambiaba el tamaño sin esta optimización vs el tamaño con optimización, pero asumimos que esto es porque dichos tests no tenían
+una función recursiva de cola la cual optimizar.
+
+Ej 1: Para esta respuesta nos guiamos en cuales constructores del valor (1,(2,())) usan a GC_MALLOC. Este valor, al compilarlo a bytecode, se traduce a:
+
+CONST 1; CONST 2; UNIT; PAIR; PAIR
+
+Por lo que tenemos que analizar si la VM en C pide memoria al ejecutar CONST, UNIT y PAIR. De acá vemos que el único que pide realmente memoria es el PAIR. Luego,
+al construir dos PAIR en el código pedimos a GC_MALLOC memoria dos veces para un pair, como el pair es:
+
+struct pair { value fst; value snd; };
+
+Entonces al pedir memoria para el Pair, tenemos que pedir memoria para dos value. Según el enunciado, sizeof(value) = 16 bytes. Por lo que sizeof(struct pair) = 32 bytes.
+
+Como en la ejecución del valor (1,(2,())) se piden dos pares, concluimos que el espacio total de memoria que se ocupa en el heap es 32 bytes x 2 = 64 bytes.
+
+Ej 2: Realizando la traza paso a paso, la compilación de Bytecode del término FD4 let x = 3 in let y = x + x in y - 1 nos queda:
+
+CONST 3; SHIFT; ACCESS 0; ACCESS 0; ADD; SHIFT; ACCESS 0; CONST 1; SUB; DROP; DROP 
+
+En realidad el bytecode serializado quedan los indices de los accesos como otro entero, pero se sobreentiende.
+
+La traza de ejecución resultante es:
+
+instrucción        entorno            pila
+-                  e                 s
+CONST 3            e                 3 : s
+SHIFT              3 : e             s
+ACCESS 0           3 : e             3 : s
+ACCESS 0           3 : e             3 : 3 : s
+ADD                3 : e             6 : s
+SHIFT              6 : 3 : e         s
+ACCESS 0           6 : 3 : e         6 : s
+CONST 1            6 : 3 : e         1 : 6 : s
+SUB                6 : 3 : e         5 : s
+DROP               3 : e             5 : s
+DROP               e                 5 : s
+
+En la pila llegan a estar 2 elementos (más el stack previo si es que hubiese). Esto es así porque el shift nos saca las variables locales de la pila y las mete al entorno.
+
+Ej 3: Nuevamente, compilamos el término snd ((), print “x” 3) y obtenemos
+
+UNIT; CONST 3; PRINT; 120; NULL; PRINTN; PAIR; SND
+
+Donde 120 es el código ASCII de x.
+
+Luego, si abreviamos los tres códigos PRINT; 120; NULL como PRINT 'x' la ejecución resulta:
+
+instrucción         entorno             pila
+-                   e                   s
+UNIT                e                   () : s
+CONST 3             e                   3 : () : s
+PRINT 'x'           e                   3 : () : s    -- aca se produce una salida "x" por el print.
+PRINTN              e                   3 : () : s    -- aca se produce una salida "3" con salto de línea.
+PAIR                e                   ((), 3) : s
+SND                 e                   3 : s
+
+La conclusión es que si se cambia SND por FST no cambiaría ya que las dos componenetes del par se evalúan antes de proyectarse.
+
+Ej 4: Para ver esto notamos que (como se dice varias veces en el apunte), compilar cualquier término t que reduzca a un valor v de FD4 a Bytecode 
+solo agrega ese valor v a la pila, esto es:
+
+<C(t) : c, e, s> -> <c, e, v : s>
+
+Sin importar quienes sean t, c, y s.
+
+Entonces, supongamos una ejecución general de C(e2) ; SHIFT ; C(e1) ; DROP
+
+instrucción                  entorno                pila
+-                            e                      s
+C(e2)                        e                      v1 : s              -- esto es por lo que dijimos arriba, asumimos que e2 reduce a un valor.
+SHIFT                        v1 : e                 s
+C(e1)                        v1 : e                 v2 : s              -- mismo argumento que antes
+DROP                         e                      v2 : s
+
+
+Ahora, supongamos una ejecución general de FUNCTION (C(e1); RETURN) ; C(e2) ; CALL ; c
+
+instrucción                   entorno              pila
+-                             e                    s
+FUNCTION(B)                   e                    (e, B) : s
+C(e2)                         e                    v1 : (e,B) : s -- lo que dijimos arriba
+CALL                          v1 : e               (e,c)_RA : s
+C(e1)                         v1 : e               v2 : (e,c)_RA : s    -- expandimos B
+RETURN                        e                    v2 : s
+
+Con lo que en ambos casos se llega al mismo estado, <c, e, v2 : s>. Además, C(e1) en ambos casos se ejecuta con el mismo entorno.
+
+Ahora comparando, el approach de FUNCTION lleva tres instrucciones extra, mientras que el approach SHIFT / DROP lleva dos. Más aún, teniendo en cuenta que
+FUNCTION serializa su longitud, en el bytecode serializado quedan 4 instrucciones extra mientras que shift y drop siguen con 2 instrucciones extra.
+
+Si compilamos con FUNCTION / RETURN / CALL, casi siempre llevamos un argumento extra en la pila, ya sea cuando ejecutamos C(e2) que debemos llevar la clausura de
+la función en la pila, así como también cuando ejecutamos C(e1) que debemos llevar la dirección de retorno en la pila. Por lo que con SHIFT / DROP la pila se mantiene
+con menos tamaño.
+
+Ej 5:
+a) <DUP ; c, e, v : s> -> <c,e, v : v : s>
+
+b) No se nos ocurrió una intrucción atómica que sea más eficiente con DUP, ya que los resultados que se apilan se consumen una vez (o al menos creemos eso).
+Pero si se nos ocurren casos donde si genera una mejora de eficiencia, por ejemplo cuando se requiere operar los valores que genera un término:
+
+t + t -> C(t) ; C(t) ; ADD
+
+se podría reemplazar con:
+
+C(t) ; DUP ; ADD
+
+Un caso de esto puede ser ACCESS i. Como vimos en el ejercicio 2, teniamos en un momento ACCESS 0 ; ACCESS 0 ; c.
+En ese caso no es tanta la mejora ya que accedemos al índice 0, pero a medida que crece nuestro entorno, al ser este una lista enlazada, acceder a la variable i cuesta O(i)
+por lo que acá sí notaríamos una mejora de rendimiento cambiando
+
+ACCESS i ; ACCESS i ; c
+
+por
+
+ACCESS i ; DUP ; c
+
+Además, recordemos que nosotros ejecutamos código de términos RTm, los cuales pasan por la función lower que letifica todo el código, por lo que la mejora sí puede ser
+notable para programas grandes.
+
+c) Si las estructuras fueran mutables como en C, en principio deberiamos hacer una copia del puntero y así tendríamos dos valores en la pila apuntando al mismo valor
+en memoria. Por ejemplo, si el valor es un par, este vive en el heap y podría ser modificado por otra instrucción lo que nos cambiaría los valores de la pila sin
+que podamos controlarlo de manera sencilla. De todas formas, hoy no tenemos una instrucción que cambie el valor de un par por lo que esto no es problema.
+
