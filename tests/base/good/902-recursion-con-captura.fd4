@@ -1,0 +1,6 @@
+# La función recursiva escapa y conserva un parámetro exterior.
+let make (step : Nat) : Nat -> Nat =
+  fix (loop : Nat -> Nat) (n : Nat) ->
+    ifz n then step else step + loop (n - 1)
+let counter : Nat -> Nat = make 3
+let result : Nat = print "Resultado = " (counter 4)

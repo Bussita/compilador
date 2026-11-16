@@ -1,0 +1,9 @@
+# El mismo código de id se llama con naturales, pares, Unit y funciones.
+let id (x) = x
+let p = id (20, ())
+let u = id ()
+let f = id (fun (x) -> x + 1)
+let result = print "Resultado = " (id 2 + f (fst p))
+let swap (p) = (snd p, fst p)
+let q = swap (id (fun (x) -> x + 3), 7)
+let other = print "Otro = " (snd q (fst q))

@@ -1,0 +1,6 @@
+# Proyectar una función y devolver pares de clausuras con entornos distintos.
+let make (a : Nat) : (Nat -> Nat) * (Nat -> Nat) =
+  (fun (x : Nat) -> a + x, fun (y : Nat) -> a + a + y)
+let pair : (Nat -> Nat) * (Nat -> Nat) = make 10
+let result : Nat = print "Resultado = " (fst pair 2 + snd pair 3)
+let unit : Unit = ()

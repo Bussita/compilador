@@ -1,0 +1,5 @@
+# Función, argumento y print exterior: cada efecto ocurre una vez.
+let result : Nat = print "Exterior = "
+  ((let n : Nat = print "Funcion = " 10 in fun (x : Nat) -> n + x)
+   (print "Argumento = " 2))
+let branch : Nat = print "Rama = " (ifz 0 then 4 else print "No ejecutar = " 99)
