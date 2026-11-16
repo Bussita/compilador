@@ -23,6 +23,7 @@ module MonadFD4 (
   lookupTy,
   lookupSyn,
   printFD4,
+  printErrFD4,
   getMode,
   getOpt,
   failPosFD4,
@@ -78,6 +79,9 @@ getMode = asks modo
 
 printFD4 :: MonadFD4 m => String -> m ()
 printFD4 = liftIO . putStrLn
+
+printErrFD4 :: MonadFD4 m => String -> m ()
+printErrFD4 = liftIO . hPutStrLn stderr
 
 addLetDecl :: MonadFD4 m => Decl TTerm -> m ()
 addLetDecl d = modify (\s -> s { glb = d : glb s })

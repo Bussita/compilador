@@ -1,0 +1,62 @@
+n       version     transiciones  profundidad 
+10      suma                 175           13 
+10      sumac                230            4 
+
+100     suma                1615          103 
+100     sumac               2120            4 
+
+1000    suma               16015         1003 
+1000    sumac              21020            4 
+
+5000    suma               80015         5003 
+5000    sumac             105020            4 
+
+20000   suma              320015        20003 
+20000   sumac             420020            4 
+
+EL script de bash que generó la tabla:
+
+for f in tests/CEKTests/0*.fd4; do
+  echo -n "$f: "
+  cabal run -v0 compiladores2026 -- --stats "$f" 2>&1 >/dev/null
+done
+
+
+Conclusiones: 
+
+Vemos como en ambas versiones, la cantidad de transiciones crece linealmente en cada una. Podemos hacer
+un análisis un poco más exhaustivo en que esto es realmente así:
+
+Cuando en suma no se cae en el caso base, es decir n > 0, tenemos que:
+
+ifz n then _ else _  -> seek RIfZ, seek RV (por el n), destroy (n, KIfz) (3 transiciones)
+
+n + frame            -> seek RBinOp, seek RV, destroy (n, KBinOpL) (3 transiciones)
+
+suma frame           -> seek RApp, seek RV, destroy (suma, KArg) (3 transiciones)
+
+n - 1                -> seek RBinOp, seek RV, destroy (n, KBinOpL), seek RNat, destroy (1, KBinOpR) (5 transiciones)
+
+entrar a la llamada rec -> destroy (_,VClosFix) (1 transición)
+
+resolver n + frame      ->  destroy (resultadoRecursivo, KBinOpR) (1 transición)
+
+Por lo que cada paso recursivo cuenta 3 + 3 + 3 + 5 + 1 + 1 = 16 transiciones. De esto deducimos que una llamada a suma n cuesta
+aproximadamente 16n. Si calculamos y comparamos con la tabla:
+
+16 * n
+160 (n = 10)
+1600 (n = 100)
+16000 (n = 1000)
+80000 (n = 5000)
+320000 (n = 20000)
+
+donde notamos que claramente en todos los resultados obtenemos el valor de la tabla pero con 15 menos.
+
+Estas 15 transiciones menos que obtenemos suponemos que son del caso base y del arranque. Recordemos que la máquina aplica lower,
+por lo que el verdadero RTm al que se le hace seek en main es el término letificado.
+
+Un análisis similar puede llevar a sacar la cota de sumac. Sin embargo un detalle interesante es que la profundidad de sumac se
+mantiene constante a medida que incrementa n. Creemos que esto se debe a que sumac está en posición de cola y resuelve la suma
+antes de hacer la llamada recursiva. Por lo tanto, nos ahorramos el KBinOpR que aparecía al final de suma 
+(que se resolvía recién a la vuelta de la llamada recursiva), ahorrando espacio en la continuación (KBinOpR (n + frame)).

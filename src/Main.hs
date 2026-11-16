@@ -97,7 +97,7 @@ compileFile f = do
                   seek bigLet [] [] 0
                   t <- getTransitions
                   d <- getDepth
-                  printFD4 ("Cantidad de transiciones: " ++ show t ++ " / Profundidad máxima: " ++ show d)
+                  printErrFD4 ("Cantidad de transiciones: " ++ show t ++ " / Profundidad máxima: " ++ show d)
                   return ()
       ByteCompile -> do
                       decls <- loadFile f

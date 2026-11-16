@@ -47,17 +47,17 @@ data Val =
             
 -- actualizacion para el opcional, ahora seek y destroy llevan la profundidad actual.
 seek :: MonadFD4 m => RTm -> Env -> Kont -> Int -> m Val -- (p, x, t) 
-seek (RPrint msg t) p k d = countTransition >> newMaxDepth d >> seek t p ( (KPrint msg) : k) (d+1)
-seek (RBinOp op t1 t2) p k d = countTransition >> newMaxDepth d >> seek t1 p ((KBinOpL p op t2) : k) (d+1)
-seek (RIfZ t1 t2 t3) p k d = countTransition >> newMaxDepth d >> seek t1 p ((KIfz p t2 t3) : k) (d+1)
-seek (RApp t1 t2) p k d = countTransition >> newMaxDepth d >> seek t1 p ((KArg p t2) : k) (d+1)
-seek (RV i) p k d = countTransition >> if i < length p then destroy (p !! i) k d else error "Index out of bounds"
+seek (RPrint msg t) p k d = countTransition >> newMaxDepth (d+1) >> seek t p ( (KPrint msg) : k) (d+1)
+seek (RBinOp op t1 t2) p k d = countTransition >> newMaxDepth (d+1) >> seek t1 p ((KBinOpL p op t2) : k) (d+1)
+seek (RIfZ t1 t2 t3) p k d = countTransition >> newMaxDepth (d+1) >> seek t1 p ((KIfz p t2 t3) : k) (d+1)
+seek (RApp t1 t2) p k d = countTransition >> newMaxDepth (d+1) >> seek t1 p ((KArg p t2) : k) (d+1)
+seek (RV i) p k d = countTransition >> if i < length p then destroy (p !! i) k d else failFD4 "Index out of bounds"
 seek (RNat n) p k d = countTransition >> destroy (VNat n) k d
 seek RUnit p k d = countTransition >> destroy VUnit k d
-seek (RPair t1 t2) p k d = countTransition >> newMaxDepth d >> seek t1 p ((KPairL p t2) : k) (d+1)
-seek (RFst t) p k d = countTransition >> newMaxDepth d >> seek t p ((KFst) : k) (d+1)
-seek (RSnd t) p k d = countTransition >> newMaxDepth d >> seek t p ((KSnd) : k) (d+1)
-seek (RLet t1 t2) p k d = countTransition >> newMaxDepth d>> seek t1 p ((KLet p t2) : k) (d+1)
+seek (RPair t1 t2) p k d = countTransition >> newMaxDepth (d+1) >> seek t1 p ((KPairL p t2) : k) (d+1)
+seek (RFst t) p k d = countTransition >> newMaxDepth (d+1) >> seek t p ((KFst) : k) (d+1)
+seek (RSnd t) p k d = countTransition >> newMaxDepth (d+1) >> seek t p ((KSnd) : k) (d+1)
+seek (RLet t1 t2) p k d = countTransition >> newMaxDepth (d+1) >> seek t1 p ((KLet p t2) : k) (d+1)
 seek (RLam t) p k d = countTransition >> destroy (VClosLam p t) k d
 seek (RFix t) p k d = countTransition >> destroy (VClosFix p t) k d
 
@@ -83,3 +83,7 @@ destroy v (fr : frs) d = case (v, fr) of
 semBinaryOp :: BinaryOp -> Int -> Int -> Int
 semBinaryOp Add x y=  x + y
 semBinaryOp Sub x y = max 0 (x - y)
+
+{- tuvimos un problema que a veces se registraba uno menos de profundidad máxima.
+por ejemplo let x : Nat = 1 + 2 marcaba de profundidad 1 cuando deberia ser 2 (KLet y KBinOpL)
+por lo que los cambios en seek que apilaban tuvimos que cambiar newMaxDepth d por newMaxDepth d+1-}
