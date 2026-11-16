@@ -1,0 +1,2 @@
+let rec sumac (n : Nat) (acc : Nat) : Nat = ifz n then acc else sumac (n - 1) (acc + n)
+let res : Nat = sumac n 0

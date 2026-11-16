@@ -12,8 +12,10 @@ module Global where
 import Lang
 
 data GlEnv = GlEnv {glb     :: [Decl TTerm], 
-                    lastTyId :: Int,
-                    nameMap :: [(Name, Ty)]} -- nameMap guarda tipos ya expandidos
+                    lastTyId :: Int, -- ultima variable de tipo libre.
+                    nameMap :: [(Name, Ty)], -- nameMap guarda tipos ya expandidos
+                    transitions :: Int, -- cantidad de transiciones en los computos de la mónada. 
+                    maxDepth :: Int} -- profundidad máxima alcanzada.
 
 -- ^ Entorno de tipado de declaraciones globales
 tyEnv :: GlEnv ->  [(Name,TyScheme)]
@@ -26,6 +28,7 @@ data Mode =
     Typecheck
   | Eval
   | EvalCEK
+  | StatsCEK
   | ByteCompile
   | RunVM
   | ByteCompileOptimizado
@@ -36,4 +39,4 @@ data Conf = Conf {
 
 -- | Valor del estado inicial
 initialEnv :: GlEnv
-initialEnv = GlEnv  [] 0 []
+initialEnv = GlEnv  [] 0 [] 0 0
