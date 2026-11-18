@@ -93,7 +93,7 @@ emit (IrIfZ condition yes no ty) = do
   return (sc ++ [ty2C ty ++ " " ++ result ++ ";", "if (" ++ vc ++ " == 0) {"]
           ++ indent (sy ++ [result ++ " = " ++ vy ++ ";"])
           ++ ["} else {"] ++ indent (sn ++ [result ++ " = " ++ vn ++ ";"]) ++ ["}"], result)
-emit (MkClosure code captures) = do
+emit (MkClosure code captures) = do -- este es nuestro nombre como funcion (code)
   xs <- mapM emit captures
   let statements = concatMap fst xs
       values = map snd xs
@@ -129,6 +129,7 @@ projection component t = do
   (ss, v) <- emit t
   bind IrValue ss ("(" ++ v ++ ")->" ++ component)
 
+-- de aca concluimos que el IrFun que hay que armar en convertClosure, lleva todos los parametros.
 signature :: IrDecl -> String
 signature (IrFun n ret args _) = ty2C ret ++ " " ++ name n ++ "(" ++ parameters ++ ")"
   where parameters = if null args then "void" else intercalate ", " [ty2C ty ++ " " ++ name x | (x,ty) <- args]
@@ -151,7 +152,19 @@ initialize ds = fmap concat $ mapM one ds
 ir2C :: IrDecls -> String
 ir2C (IrDecls ds) = unlines $
   ["#include \"runtime.h\"", "#include <stdio.h>", ""]
-  ++ [signature d ++ ";" | d@IrFun{} <- ds]
-  ++ [ty2C ty ++ " " ++ name n ++ ";" | IrVal n ty _ <- ds]
+  ++ [signature d ++ ";" | d@IrFun{} <- ds] -- aca se escriben signaturas de funciones
+  ++ [ty2C ty ++ " " ++ name n ++ ";" | IrVal n ty _ <- ds] -- aca concluimos que IrVal son decl globales.
   ++ [""] ++ concatMap function ds
   ++ ["void fd4main(void) {"] ++ indent (evalState (initialize ds) 0) ++ ["}"]
+
+
+{- 
+fd4_int f();
+
+globales
+
+
+fd4_int f{
+
+}
+-}

@@ -3,6 +3,7 @@ module ClosureConvert (runCC) where
 
 import Lang (Module)
 import IR (IrDecls)
+import Subst
 
 import Control.Monad.State
 import Control.Monad.Writer
@@ -24,6 +25,18 @@ fresh prefijo = do
   put (n + 1)           -- lo incremento
   return ("$" ++ prefijo ++ show n)
 
+irTy :: Ty -> IrTy
+irTy NatTy     = IrInt
+irTy UnitTy    = IrUnitTy
+irTy FunTy _ _ = IrClo
+irTy TupleTy   = IrPairTy
+irTy VarTy     = IrValue
+
+
+capturas :: TTerm -> [(Name, Ty)]
+capturas ttm = nub (go ttm)
+    where 
+      go tt
 -- type Module = [Decl TTerm] 
 -- Decl { declPos, declName, declTy, declBody }
 
@@ -33,12 +46,27 @@ fresh prefijo = do
 -- aca Ir es el resultado, o el tipo del valor que debe devolver, lo otro es la monada
 -- podriamos poner CC Ir
 closureConvert :: TTerm -> StateT Int (Writer [IrDecl]) Ir
-closureConvert (V _ (Free x)) = return (V () (Free x))
-closureConvert (V _ (Bound x)) = return (V () (Bound x))
-closureConvert (V _ (Global x)) = return (V () (Global x))
-closureConvert (Const _ c) = return (Const () c)
-closureConvert (Lam _ name ty sc) = undefined
-closureConvert (App _ f g) = return (App () f g)
+closureConvert (V _ (Free x)) = return (IrVar x)
+closureConvert (V _ (Bound x)) = error "No debería llegar acá"
+closureConvert (V _ (Global x)) = return (IrGlobal x)
+closureConvert (Const _ c) = case c of
+                                  CNat n -> return (IrConst c)
+                                  CUnit  -> return (IrUnit)
+closureConvert (Lam _ name ty sc) = do
+                                      nombreFresco <- fresh
+                                      tterm <- open nombreFresco sc
+                                      t' <- closureConvert tterm
+                                      tell (IrFun name ty [(name, ty)] t')
+                                      -- 
+                                      return (IrVar "placeholderLam") 
+closureConvert (App (_,ty) f arg) = do
+                                let (tf, targ) = (irTy (getTy f), irTy (getTy arg))
+                                f' <- closureConvert f
+                                arg' <- closureConvert arg
+                                
+                                let codigo = IrAccess f' IrFunTy 0
+                                let args = IrAccess f' targ 1 
+                                return (IrCall f' [codigo, args] )
 closureConvert (Print _ s t) = do
                                   t' <- closureConvert t
                                   return (IrPrint s t')
@@ -48,26 +76,27 @@ closureConvert (BinaryOp _ op l r) = do
                                         return (IrBinaryOp op l' r')
 closureConvert (Fix _ name ty sc2) = undefined
 closureConvert (IfZ _ c t e) = do
+                                let tipo = irTy (getTy t) 
                                 c' <- closureConvert c
                                 t' <- closureConvert t
                                 e' <- closureConvert e
-                                return (IrIfZ c' t' e' IrValue)
+                                return (IrIfZ c' t' e' tipo)
 closureConvert (Let _ name ty sc) = undefined
 closureConvert (UnaryOp _ op t) = do
                                 t' <- closureConvert t
                                 case op of
-                                  Fst -> return (IrFst t')
-                                  Snd -> return (IrSnd t')
+                                  Fst -> return (IrFst (IrUnpack IrPairTy t'))
+                                  Snd -> return (IrSnd (IrUnpack IrPairTy t'))
 closureConvert (Tuple _ l r) = do
                                 l' <- closureConvert l
                                 r' <- closureConvert r
-                                return (IrTuple l' r')
+                                return (IrPair l' r')
 
 
 runCC :: Module -> IrDecls
 -- debe devolver un IrDecls que tiene un IrFun por cada fun o fix y un IrVal por cada declaracion global
 -- osea lo que entiendo es que tenemos que ir recorriendo las declaraciones, supongo que ver su body
-runCC modulo =
+runCC modulo = 
 
 -- que toma runWriter? 
 -- toma un writer con [IrDecl] (la lista de decls que se va escribiendo) y Ir (nuestro a)

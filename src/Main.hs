@@ -43,6 +43,7 @@ parseMode = (,) <$>
       <|> flag' ByteCompile (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina.")
       <|> flag' RunVM (long "runVM" <> short 'r' <> help "Ejecutar bytecode en la Macchina.")
       <|> flag' ByteCompileOptimizado (long "bytecompileopt" <> short 'o' <> help "Ejecutar bytecode en la Macchina optimizada (opcional).")
+      <|> flag' 
       )
    <*> pure False
 
