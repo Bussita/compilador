@@ -1,0 +1,2 @@
+let suma (x:Nat) (y:Nat) : Nat = x + y
+let r : Nat = suma 3 4

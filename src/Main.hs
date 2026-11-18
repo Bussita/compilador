@@ -30,6 +30,9 @@ import MonadFD4
 import TypeChecker ( tcDecl )
 import Runtime
 import CEK
+import ClosureConvert
+import IR
+import C
 
 import Bytecompile
 
@@ -43,7 +46,7 @@ parseMode = (,) <$>
       <|> flag' ByteCompile (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina.")
       <|> flag' RunVM (long "runVM" <> short 'r' <> help "Ejecutar bytecode en la Macchina.")
       <|> flag' ByteCompileOptimizado (long "bytecompileopt" <> short 'o' <> help "Ejecutar bytecode en la Macchina optimizada (opcional).")
-      <|> flag' 
+      <|> flag' ClosureConvert (long "cc" <> short 'l' <> help "Convertir clausuras.")
       )
    <*> pure False
 
@@ -113,6 +116,14 @@ compileFile f = do
                       bc <- bytecompileModuleOptimizado processed
                       liftIO (bcWrite bc (sacarExtension f ++ ".opt.bc"))
                       return ()
+      ClosureConvert -> do
+                  decls <- loadFile f
+                  processed <- buildModule decls
+                  let irdeclscc = runCC processed
+                  liftIO $ writeFile (sacarExtension f ++ ".ir") (unlines (map show (irDecls irdeclscc)))
+                  liftIO $ writeFile (sacarExtension f ++ ".c") (ir2C irdeclscc)
+                  return ()
+                  
       RunVM -> do
                   bc <- liftIO (bcRead f)
                   runBC bc

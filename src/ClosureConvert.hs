@@ -1,9 +1,10 @@
 -- | Completar según el apunte de conversión de clausuras.
 module ClosureConvert (runCC) where
 
-import Lang (Module)
-import IR (IrDecls)
+import Lang
+import IR 
 import Subst
+
 
 import Control.Monad.State
 import Control.Monad.Writer
@@ -28,15 +29,13 @@ fresh prefijo = do
 irTy :: Ty -> IrTy
 irTy NatTy     = IrInt
 irTy UnitTy    = IrUnitTy
-irTy FunTy _ _ = IrClo
-irTy TupleTy   = IrPairTy
-irTy VarTy     = IrValue
+irTy (FunTy _ _) = IrClo
+irTy (TupleTy _ _)   = IrPairTy
+irTy (VarTy _)     = IrValue
 
 
 capturas :: TTerm -> [(Name, Ty)]
-capturas ttm = nub (go ttm)
-    where 
-      go tt
+capturas ttm = undefined
 -- type Module = [Decl TTerm] 
 -- Decl { declPos, declName, declTy, declBody }
 
@@ -53,10 +52,10 @@ closureConvert (Const _ c) = case c of
                                   CNat n -> return (IrConst c)
                                   CUnit  -> return (IrUnit)
 closureConvert (Lam _ name ty sc) = do
-                                      nombreFresco <- fresh
-                                      tterm <- open nombreFresco sc
+                                      nombreFresco <- fresh "lam"
+                                      let tterm = open nombreFresco sc
                                       t' <- closureConvert tterm
-                                      tell (IrFun name ty [(name, ty)] t')
+                                      tell [(IrFun name (irTy ty) [(name, (irTy ty))] t')]
                                       -- 
                                       return (IrVar "placeholderLam") 
 closureConvert (App (_,ty) f arg) = do
@@ -66,7 +65,7 @@ closureConvert (App (_,ty) f arg) = do
                                 
                                 let codigo = IrAccess f' IrFunTy 0
                                 let args = IrAccess f' targ 1 
-                                return (IrCall f' [codigo, args] )
+                                return (IrCall f' [codigo, args] (irTy ty))
 closureConvert (Print _ s t) = do
                                   t' <- closureConvert t
                                   return (IrPrint s t')
@@ -74,14 +73,14 @@ closureConvert (BinaryOp _ op l r) = do
                                         l' <- closureConvert l
                                         r' <- closureConvert r
                                         return (IrBinaryOp op l' r')
-closureConvert (Fix _ name ty sc2) = undefined
+closureConvert (Fix _ name1 ty1 name2 ty2 sc2) = undefined
 closureConvert (IfZ _ c t e) = do
                                 let tipo = irTy (getTy t) 
                                 c' <- closureConvert c
                                 t' <- closureConvert t
                                 e' <- closureConvert e
                                 return (IrIfZ c' t' e' tipo)
-closureConvert (Let _ name ty sc) = undefined
+closureConvert (Let _ name ty term sc) = undefined
 closureConvert (UnaryOp _ op t) = do
                                 t' <- closureConvert t
                                 case op of
@@ -96,7 +95,9 @@ closureConvert (Tuple _ l r) = do
 runCC :: Module -> IrDecls
 -- debe devolver un IrDecls que tiene un IrFun por cada fun o fix y un IrVal por cada declaracion global
 -- osea lo que entiendo es que tenemos que ir recorriendo las declaraciones, supongo que ver su body
-runCC modulo = 
+runCC ds = let (a,w) = runWriter (evalStateT (mapM (closureConvert . declBody) ds) 0)
+           in IrDecls w
+
 
 -- que toma runWriter? 
 -- toma un writer con [IrDecl] (la lista de decls que se va escribiendo) y Ir (nuestro a)
