@@ -25,7 +25,7 @@ fresh :: String -> CC Name
 fresh prefijo = do
   n <- get              -- leo el contador
   put (n + 1)           -- lo incremento
-  return ("$" ++ prefijo ++ show n)
+  return (prefijo ++ "_" ++ show n)
 
 irTy :: Ty -> IrTy
 irTy NatTy     = IrInt
@@ -35,10 +35,10 @@ irTy (TupleTy _ _)   = IrPairTy
 irTy (VarTy _)     = IrValue
 
 
-capturas :: TTerm -> [(Name, Ty)]
+capturas :: TTerm -> [(Name, IrTy)]
 capturas ttm = nub (capturas' ttm)
 
-capturas' (V (_,ty) (Free x)) = [(x, ty)]
+capturas' (V (_,ty) (Free x)) = [(x, irTy ty)]
 capturas' (V (_,ty) (Bound x)) = []
 capturas' (V (_,ty) (Global x)) = []
 capturas' (Const _ c) = []
@@ -67,13 +67,24 @@ closureConvert (V _ (Global x)) = return (IrGlobal x)
 closureConvert (Const _ c) = case c of
                                   CNat n -> return (IrConst c)
                                   CUnit  -> return (IrUnit)
-closureConvert (Lam _ name ty sc) = do
-                                      nombreFresco <- fresh "lam"
-                                      let tterm = open nombreFresco sc
-                                      t' <- closureConvert tterm
-                                      tell [(IrFun name (irTy ty) [(name, (irTy ty))] t')]
-                                      -- 
-                                      return (IrVar "placeholderLam") 
+closureConvert (Lam _ name ty sc@(Sc1 t)) = do
+                                      nuevoName <- fresh "code"
+                                      nombreClausura <- fresh "clo"
+                                      nombreArg <- fresh "arg"
+                                      nombreScope <- fresh "x"
+                                      
+                                      let opened = open nombreScope sc
+                                      let tipoRetOpened = getTy opened
+                                      let caps = capturas t
+
+                                      t' <- closureConvert opened
+
+                                      -- hacer cosas sobre t' para obtenerlo como Ir con las varibles libres (que estan ligadas afuera del scope) contempladas
+                                      
+
+                                      tell [(IrFun nuevoName IrValue [(nombreClausura, IrClo), (nombreArg, IrValue)] cuerpoFinal)]
+                                      
+                                      return (MkClosure nuevoName [] )
 closureConvert (App (_,ty) f arg) = do
                                 let (tf, targ) = (irTy (getTy f), irTy (getTy arg))
                                 f' <- closureConvert f
@@ -98,6 +109,14 @@ closureConvert (IfZ _ c t e) = do
                                 e' <- closureConvert e
                                 return (IrIfZ c' t' e' tipo)
 closureConvert (Let _ name ty term sc) = do
+                                      nuevoName <- fresh "let"
+                                      nameScope <- fresh "letScope"
+                                      let opened = open nameScope sc
+
+                                      term' <- closureConvert term
+                                      sc' <- closureConvert opened
+
+                                      return (IrLet nuevoName (irTy ty) term' sc' )
                                         
 closureConvert (UnaryOp _ op t) = do
                                 t' <- closureConvert t

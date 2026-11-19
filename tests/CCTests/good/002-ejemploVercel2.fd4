@@ -1,0 +1,2 @@
+let f (x:Nat) (y:Nat) (z:Nat) : Nat = x + y + z
+let r : Nat = f 1 2 3
