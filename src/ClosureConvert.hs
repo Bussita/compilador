@@ -4,6 +4,7 @@ module ClosureConvert (runCC) where
 import Lang
 import IR 
 import Subst
+import           Data.List
 
 
 import Control.Monad.State
@@ -35,7 +36,22 @@ irTy (VarTy _)     = IrValue
 
 
 capturas :: TTerm -> [(Name, Ty)]
-capturas ttm = undefined
+capturas ttm = nub (capturas' ttm)
+
+capturas' (V (_,ty) (Free x)) = [(x, ty)]
+capturas' (V (_,ty) (Bound x)) = []
+capturas' (V (_,ty) (Global x)) = []
+capturas' (Const _ c) = []
+capturas' (Lam _ name ty (Sc1 tt)) = capturas' tt
+capturas' (App _ f arg) = capturas' f ++ capturas' arg
+capturas' (Print _ _ t) = capturas' t
+capturas' (BinaryOp _ _ l r) = capturas' l ++ capturas' r
+capturas' (UnaryOp _ _ t) = capturas' t
+capturas' (Fix _ _ _ _ _ (Sc2 t)) = capturas' t
+capturas' (IfZ _ c t e) = capturas' c ++ capturas' t ++ capturas' e
+capturas' (Let _ _ _ e (Sc1 t)) = capturas' e ++ capturas' t
+capturas' (Tuple _ t u) = capturas' t ++ capturas' u
+
 -- type Module = [Decl TTerm] 
 -- Decl { declPos, declName, declTy, declBody }
 
@@ -73,14 +89,16 @@ closureConvert (BinaryOp _ op l r) = do
                                         l' <- closureConvert l
                                         r' <- closureConvert r
                                         return (IrBinaryOp op l' r')
-closureConvert (Fix _ name1 ty1 name2 ty2 sc2) = undefined
+closureConvert (Fix _ name1 ty1 name2 ty2 sc2) = return (IrVar "placeholderFix") 
+
 closureConvert (IfZ _ c t e) = do
                                 let tipo = irTy (getTy t) 
                                 c' <- closureConvert c
                                 t' <- closureConvert t
                                 e' <- closureConvert e
                                 return (IrIfZ c' t' e' tipo)
-closureConvert (Let _ name ty term sc) = undefined
+closureConvert (Let _ name ty term sc) = do
+                                        
 closureConvert (UnaryOp _ op t) = do
                                 t' <- closureConvert t
                                 case op of
