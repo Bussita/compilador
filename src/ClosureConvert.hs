@@ -2,10 +2,9 @@
 module ClosureConvert (runCC) where
 
 import Lang
-import IR 
+import IR
 import Subst
-import           Data.List
-
+import Data.List (nub)
 
 import Control.Monad.State
 import Control.Monad.Writer
@@ -25,32 +24,25 @@ fresh :: String -> CC Name
 fresh prefijo = do
   n <- get              -- leo el contador
   put (n + 1)           -- lo incremento
-  return (prefijo ++ "_" ++ show n)
+  return ("$" ++ prefijo ++ show n)
 
-irTy :: Ty -> IrTy
-irTy NatTy     = IrInt
-irTy UnitTy    = IrUnitTy
-irTy (FunTy _ _) = IrClo
-irTy (TupleTy _ _)   = IrPairTy
-irTy (VarTy _)     = IrValue
+capturas :: TTerm -> [Name]
+capturas ttm = nub (go ttm)
+    where 
+      go (V _ (Free n))            = [n] 
+      go (V _ (Bound n))           = []
+      go (V _ (Global n))          = []
+      go (Const _ _)               = []
+      go (Lam _ _ _ (Sc1 t))     = go t
+      go (Fix _ _ _ _ _ (Sc2 t)) = go t
+      go (App _ t1 t2)             = go t1 ++ go t2
+      go (Let _ _ _ e (Sc1 t))   = go e ++ go t
+      go (Print _ _ t)             = go t
+      go (IfZ _ c t1 t2)           = go c ++ go t1 ++ go t2
+      go (Tuple _ t1 t2)           = go t1 ++ go t2
+      go (UnaryOp _ _ t)           = go t
+      go (BinaryOp _ _ t1 t2)      = go t1 ++ go t2
 
-
-capturas :: TTerm -> [(Name, IrTy)]
-capturas ttm = nub (capturas' ttm)
-
-capturas' (V (_,ty) (Free x)) = [(x, irTy ty)]
-capturas' (V (_,ty) (Bound x)) = []
-capturas' (V (_,ty) (Global x)) = []
-capturas' (Const _ c) = []
-capturas' (Lam _ name ty (Sc1 tt)) = capturas' tt
-capturas' (App _ f arg) = capturas' f ++ capturas' arg
-capturas' (Print _ _ t) = capturas' t
-capturas' (BinaryOp _ _ l r) = capturas' l ++ capturas' r
-capturas' (UnaryOp _ _ t) = capturas' t
-capturas' (Fix _ _ _ _ _ (Sc2 t)) = capturas' t
-capturas' (IfZ _ c t e) = capturas' c ++ capturas' t ++ capturas' e
-capturas' (Let _ _ _ e (Sc1 t)) = capturas' e ++ capturas' t
-capturas' (Tuple _ t u) = capturas' t ++ capturas' u
 
 -- type Module = [Decl TTerm] 
 -- Decl { declPos, declName, declTy, declBody }
@@ -60,81 +52,110 @@ capturas' (Tuple _ t u) = capturas' t ++ capturas' u
 
 -- aca Ir es el resultado, o el tipo del valor que debe devolver, lo otro es la monada
 -- podriamos poner CC Ir
-closureConvert :: TTerm -> StateT Int (Writer [IrDecl]) Ir
-closureConvert (V _ (Free x)) = return (IrVar x)
-closureConvert (V _ (Bound x)) = error "No debería llegar acá"
-closureConvert (V _ (Global x)) = return (IrGlobal x)
-closureConvert (Const _ c) = case c of
-                                  CNat n -> return (IrConst c)
-                                  CUnit  -> return (IrUnit)
-closureConvert (Lam _ name ty sc@(Sc1 t)) = do
-                                      nuevoName <- fresh "code"
-                                      nombreClausura <- fresh "clo"
-                                      nombreArg <- fresh "arg"
-                                      nombreScope <- fresh "x"
+
+--ACTUALIZACIÓN: Después de la consulta decidimos que TODO sea un IrValue, esto en principio
+-- pensamos que nos va a hacer las cosas más fáciles, a costa de hacer más Pack/Unpack en el
+-- código compilado.
+closureConvert :: [(Name, Ir)] -> TTerm -> StateT Int (Writer [IrDecl]) Ir
+closureConvert env (V _ (Free x)) = case lookup x env of
+                                      Just ir -> return ir
+                                      Nothing -> error ("variable sin entorno: " ++ x)
+closureConvert _ (V _ (Bound x)) = error "No debería llegar acá"
+closureConvert _ (V _ (Global x)) = return (IrGlobal x)
+closureConvert _ (Const _ c) = case c of
+                                  CNat n -> return (IrPack IrInt (IrConst c))
+                                  CUnit  -> return (IrPack IrUnitTy (IrUnit))
+closureConvert env t@(Lam _ name _ sc) = do
+                                      -- pedimos nombres para self code y la x de lambda x.
+                                      -- guiado por el vercel.
+                                      nombreArg <- fresh name
+                                      self <- fresh "self"
+                                      code <- fresh "code"
+                                      -- abrimos el termino
+                                      let cuerpo = open nombreArg sc
+                                      -- AHORA tenemos que armar los dos entornos, el entorno
+                                      -- para el código interno y el entorno para este nivel.
+
+                                      -- Vamos con el entorno interno, donde por CONVENCIÓN el primer valor es
+                                      -- su propio argumento, mientras que los demas son sus capturas, por lo tanto
+                                      -- debe acceder a ellas. 
+                                      -- Ponemos desde 1 los IrAccess por lo que dice el apunte.
+                                      let fvs = capturas t
+                                      let entornoInterno = (nombreArg, IrVar nombreArg) : [(nombre,IrAccess (IrVar self) IrValue i ) | (nombre,i) <- zip fvs [1..]]
+
+                                      -- convertimos la clausura del cuerpo de la función con el entorno interno.
+                                      cuerpo' <- closureConvert entornoInterno cuerpo 
+
+                                      -- una vez ya convertimos todas las clausuras de nuestro código, nos toca declarar la funcion.
+                                      -- notemos que el emit de C.hs usa todos estos datos para crear la signatura, por ejemplo, y
+                                      -- escribir el código de la función.
+                                      tell [IrFun code IrValue [(self, IrClo), (nombreArg, IrValue)] cuerpo']
                                       
-                                      let opened = open nombreScope sc
-                                      let tipoRetOpened = getTy opened
-                                      let caps = capturas t
 
-                                      t' <- closureConvert opened
+                                      -- ahora tenemos que hacer el otro entorno, el de afuera. Como podemos ser una funcion interior
+                                      -- entonces tenemos que restaurar el entorno con NUESTRAS capturas.
+                                      let leer v = maybe (error ("Captura sin entorno (raro o lo estamos pasando mal): " ++ v)) id (lookup v env)
+                                      -- tenemos que packear porque estamos creando un valor de un tipo.
+                                      return (IrPack IrClo (MkClosure code (map leer fvs)))
+{-
+Todo lam se compila a un mkclosure
+Toda funcion que tenia en mi programa pasa a ser una clausura incluso aunque no haya freevars que capturar
+La lista de argumentos se llena cuando se HACE LA CLAUSURA (NO EN LA APLICACION)
 
-                                      -- hacer cosas sobre t' para obtenerlo como Ir con las varibles libres (que estan ligadas afuera del scope) contempladas
-                                      
+SIEMPRE EN LA DECLARACION SE DEVUELVE
+VER EL VERCEL EJEMPLO HOISTING SUMA
 
-                                      tell [(IrFun nuevoName IrValue [(nombreClausura, IrClo), (nombreArg, IrValue)] cuerpoFinal)]
-                                      
-                                      return (MkClosure nuevoName [] )
-closureConvert (App (_,ty) f arg) = do
-                                let (tf, targ) = (irTy (getTy f), irTy (getTy arg))
-                                f' <- closureConvert f
-                                arg' <- closureConvert arg
-                                
-                                let codigo = IrAccess f' IrFunTy 0
-                                let args = IrAccess f' targ 1 
-                                return (IrCall f' [codigo, args] (irTy ty))
-closureConvert (Print _ s t) = do
-                                  t' <- closureConvert t
-                                  return (IrPrint s t')
-closureConvert (BinaryOp _ op l r) = do
-                                        l' <- closureConvert l
-                                        r' <- closureConvert r
-                                        return (IrBinaryOp op l' r')
-closureConvert (Fix _ name1 ty1 name2 ty2 sc2) = return (IrVar "placeholderFix") 
 
-closureConvert (IfZ _ c t e) = do
-                                let tipo = irTy (getTy t) 
-                                c' <- closureConvert c
-                                t' <- closureConvert t
-                                e' <- closureConvert e
-                                return (IrIfZ c' t' e' tipo)
-closureConvert (Let _ name ty term sc) = do
-                                      nuevoName <- fresh "let"
-                                      nameScope <- fresh "letScope"
-                                      let opened = open nameScope sc
-
-                                      term' <- closureConvert term
-                                      sc' <- closureConvert opened
-
-                                      return (IrLet nuevoName (irTy ty) term' sc' )
-                                        
-closureConvert (UnaryOp _ op t) = do
-                                t' <- closureConvert t
+A PARTIR DE LA VARIABLE LIBRE SON DOS ENTORNOS:
+1. COMO ACCEDO A ESAS VARIABLES LIBRES EN ESTE NIVEL
+2. LE AGREGO EL ARGUMENTO AL ENTORNO
+VER EL VERCEL
+-}
+closureConvert env (App _ f arg) = do
+                                -- sabemos que f es una clausura empaquetada ahora.
+                                f' <- closureConvert env f
+                                arg' <- closureConvert env arg
+                                c <- fresh "c" -- truco del let.
+                                -- tenemos que hacer UnPack f' para que el la compilación de ese Let
+                                -- "sepa" o castee ese término a una función.
+                                -- El let es para que no se generen emitan dos códigos de la función.
+                                return (IrLet c IrClo (IrUnpack IrClo f') (IrCall (IrAccess (IrVar c) IrFunTy 0) [IrVar c, arg'] IrValue))
+closureConvert env (Print _ s t) = do
+                                  t' <- closureConvert env t
+                                  return (IrPack IrInt (IrPrint s t'))
+closureConvert env (BinaryOp _ op l r) = do
+                                        l' <- closureConvert env l
+                                        r' <- closureConvert env r
+                                        return (IrPack IrInt (IrBinaryOp op (IrUnpack IrInt l') (IrUnpack IrInt r')))
+closureConvert env (Fix _ name ty name2 ty2 sc2) = undefined
+closureConvert env (IfZ _ c t e) = do
+                                c' <- closureConvert env c
+                                t' <- closureConvert env t
+                                e' <- closureConvert env e
+                                return (IrIfZ (IrUnpack IrInt c') t' e' IrValue)
+closureConvert env (Let _ name _ e sc) = do
+                                          nombreExpr <- fresh name
+                                          e' <- closureConvert env e
+                                          let opened = open nombreExpr sc
+                                          t' <- closureConvert ((nombreExpr, IrVar nombreExpr) : env) opened
+                                          return (IrLet nombreExpr IrValue e' t')
+closureConvert env (UnaryOp _ op t) = do
+                                t' <- closureConvert env t
                                 case op of
                                   Fst -> return (IrFst (IrUnpack IrPairTy t'))
                                   Snd -> return (IrSnd (IrUnpack IrPairTy t'))
-closureConvert (Tuple _ l r) = do
-                                l' <- closureConvert l
-                                r' <- closureConvert r
-                                return (IrPair l' r')
+closureConvert env (Tuple _ l r) = do
+                                l' <- closureConvert env l
+                                r' <- closureConvert env r
+                                return (IrPack IrPairTy (IrPair l' r'))
 
 
 runCC :: Module -> IrDecls
 -- debe devolver un IrDecls que tiene un IrFun por cada fun o fix y un IrVal por cada declaracion global
 -- osea lo que entiendo es que tenemos que ir recorriendo las declaraciones, supongo que ver su body
-runCC ds = let (a,w) = runWriter (evalStateT (mapM (closureConvert . declBody) ds) 0)
-           in IrDecls w
-
+runCC modulo = let  (cuerpos, funs) = runWriter (evalStateT (mapM (closureConvert [] . declBody) modulo) 0)
+                    vals = zipWith (\d b -> IrVal (declName d) IrValue b) modulo cuerpos
+               in IrDecls (funs ++ vals)
 
 -- que toma runWriter? 
 -- toma un writer con [IrDecl] (la lista de decls que se va escribiendo) y Ir (nuestro a)
