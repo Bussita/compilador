@@ -32,6 +32,7 @@ data Mode =
   | ByteCompile
   | RunVM
   | ByteCompileOptimizado
+  | ClosureConvert
 data Conf = Conf {
     opt :: Bool,          --  ^ True, si estan habilitadas las optimizaciones.
     modo :: Mode

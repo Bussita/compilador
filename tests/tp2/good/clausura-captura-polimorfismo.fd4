@@ -1,0 +1,9 @@
+# identity se captura una sola vez y se usa a representaciones diferentes.
+let make (seed) =
+  let identity = fun (x) -> x in
+  fun (n) ->
+    let p = identity (seed, n) in
+    let f = identity (fun (z) -> z + fst p) in
+    let u = identity () in
+    f (snd p)
+let result = print "Resultado = " (make 10 4)

@@ -1,0 +1,7 @@
+# Cada clausura tiene su propio entorno; c captura a a través de b.
+let outer (a : Nat) : Nat -> Nat -> Nat =
+  fun (b : Nat) -> fun (c : Nat) -> a + b + c
+let middle : Nat -> Nat -> Nat = outer 10
+let left : Nat -> Nat = middle 2
+let right : Nat -> Nat = middle 7
+let result : Nat = print "Resultado = " (left 3 + right 4)

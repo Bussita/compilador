@@ -119,3 +119,28 @@ a la entrega pasen de manera local se deberán hacer los commits con los cambios
 solicitado, pushear todo y crear una _merge request_ a la branch `main`. Así GitLab se encargará
 de ejecutar los tests que corresponden automáticamente. Sólo en caso de que todos los tests pasen
 estará habilitada para mergear la MR. Más info en [CI.md](CI.md).
+
+## Soporte para conversión de clausuras (TP6)
+
+`IR.hs` define la representación tipada; `C.hs` genera C11.  `runtime.h`
+comparte las representaciones y la convención de llamadas con `runtime.c`.
+Los argumentos y resultados de funciones, las capturas y los campos de
+pares usan `fd4_value`; los locales pueden tener representaciones concretas.
+El soporte contempla pares, `Unit` y valores polimórficos.
+
+El TP consiste en completar `runCC :: Module -> IrDecls` en
+`ClosureConvert.hs` y agregar el modo `--cc`, siguiendo el apunte.  La
+entrada es el módulo tipado; las declaraciones globales se conservan.
+El modo debe escribir el archivo `.c` junto al fuente sin evaluar el programa.
+La conversión se implementa sobre las extensiones de TP1 y TP2 que cada grupo
+ya incorporó a su compilador.
+
+Los tests del backend C usan el runtime provisto y requieren un compilador
+C11 y Boehm GC.  `pkg-config` resuelve sus opciones cuando está disponible;
+en otro caso se usa `-lgc` y las rutas de inclusión del sistema.
+
+```sh
+make -f testing.mk TESTDIRS="tests/base tests/tp1 tests/tp2" BACKENDS="eval cc" test_all
+```
+
+El CI ya asocia `entrega/tp6` con el backend `cc`.

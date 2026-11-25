@@ -65,7 +65,12 @@ ifeq ($(wildcard $(EXE)),)
 endif
 VM	:= ./vm/macc
 CC  := gcc
-CFLAGS := -lgc
+CFLAGS ?= -std=c11 -Wall -Wextra
+CPPFLAGS += -I. $(shell pkg-config --cflags bdw-gc 2>/dev/null)
+GCLIBS := $(shell pkg-config --libs bdw-gc 2>/dev/null)
+ifeq ($(strip $(GCLIBS)),)
+  GCLIBS := -lgc
+endif
 
 EXTRAFLAGS	:=
 
@@ -186,12 +191,12 @@ accept: $(patsubst %,%.accept,$(GOOD))
 
 # ── Backend C ────────────────────────────────────────────────────────────────
 # Generamos el código en C, no se chequea nada.
-%.c: %.fd4 $(EXE)
+%.c: %.fd4 $(EXE) runtime.h
 	$(Q)$(EXE) $(EXTRAFLAGS) --cc $< >/dev/null
 
 # Compilamos y ejecutamos el archivo guardado. Por último, comparamos.
-%.fd4.actual_out_cc: %.c runtime.c
-	$(Q)$(CC) runtime.c $< -o $(patsubst %.c,%.bin,$<) $(CFLAGS)
+%.fd4.actual_out_cc: %.c runtime.c runtime.h
+	$(Q)$(CC) $(CPPFLAGS) $(CFLAGS) runtime.c $< -o $(patsubst %.c,%.bin,$<) $(GCLIBS)
 	$(Q)./$(patsubst %.c,%.bin,$<) > $@
 
 %.check_cc: %.out %.actual_out_cc

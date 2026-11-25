@@ -1,0 +1,3 @@
+IrFun {irDeclName = "code_4", irRetTy = IrInt, irDeclArgs = [("scopeLam_1",IrInt),("scopeLam_3",IrInt),("scopeLam_5",IrInt)], irDeclBody = IrBinaryOp Add (IrBinaryOp Add (IrVar "scopeLam_1") (IrVar "scopeLam_3")) (IrVar "scopeLam_5")}
+IrFun {irDeclName = "code_2", irRetTy = IrInt, irDeclArgs = [("scopeLam_1",IrInt),("scopeLam_3",IrInt)], irDeclBody = MkClosure "code_4" []}
+IrFun {irDeclName = "code_0", irRetTy = IrInt, irDeclArgs = [("scopeLam_1",IrInt)], irDeclBody = MkClosure "code_2" []}

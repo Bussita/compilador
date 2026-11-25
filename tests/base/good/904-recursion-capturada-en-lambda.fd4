@@ -1,0 +1,6 @@
+# Una lambda interior captura la clausura recursiva que recibió self.
+let rec count (n : Nat) : Nat =
+  ifz n then 0 else
+    let next : Nat -> Nat = fun (x : Nat) -> count x in
+    1 + next (n - 1)
+let result : Nat = print "Resultado = " (count 8)

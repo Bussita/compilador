@@ -1,0 +1,4 @@
+# Nombres con prima, caracteres UTF-8 y un prefijo con NUL.
+let n' : Nat = 7
+let result : Nat = print "áé ñ \" % \\ " n'
+let nul : Nat = print "a\0b" 3
