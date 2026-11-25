@@ -91,7 +91,6 @@ closureConvert env t@(Lam _ name _ sc) = do
                                       -- escribir el código de la función.
                                       tell [IrFun code IrValue [(self, IrClo), (nombreArg, IrValue)] cuerpo']
                                       
-
                                       -- ahora tenemos que hacer el otro entorno, el de afuera. Como podemos ser una funcion interior
                                       -- entonces tenemos que restaurar el entorno con NUESTRAS capturas.
                                       let leer v = maybe (error ("Captura sin entorno (raro o lo estamos pasando mal): " ++ v)) id (lookup v env)
@@ -122,12 +121,41 @@ closureConvert env (App _ f arg) = do
                                 return (IrLet c IrClo (IrUnpack IrClo f') (IrCall (IrAccess (IrVar c) IrFunTy 0) [IrVar c, arg'] IrValue))
 closureConvert env (Print _ s t) = do
                                   t' <- closureConvert env t
-                                  return (IrPack IrInt (IrPrint s t'))
+                                  return (IrPack IrInt (IrPrint s (IrUnpack IrInt t')))
 closureConvert env (BinaryOp _ op l r) = do
                                         l' <- closureConvert env l
                                         r' <- closureConvert env r
                                         return (IrPack IrInt (IrBinaryOp op (IrUnpack IrInt l') (IrUnpack IrInt r')))
-closureConvert env (Fix _ name ty name2 ty2 sc2) = undefined
+closureConvert env t@(Fix _ f _ x _ sc2) = do
+                                          -- nos guiamos con Lam.
+                                            f' <- fresh f
+                                            x' <- fresh x
+
+                                            self <- fresh "self"
+                                            code <- fresh "code"
+                                            -- ahora abrimos, esta vez con open 2.
+
+                                            let cuerpo = open2 f' x' sc2
+                                            -- le calculamos las capturas
+                                            let fvs = capturas t
+
+                                            let accesos = [(nombre,IrAccess (IrVar self) IrValue i ) | (nombre,i) <- zip fvs [1..]]
+                                            -- armamos el entorno, ahora con dos variables internas
+                                            -- aca es importante ver que en la función de adentro, f ya tiene el valor self calculado.
+                                            let interno = (x', IrVar x') : (f', IrPack IrClo (IrVar self)) : accesos
+
+                                            -- ahora si convertimos el cuerpo, para después poder devolverlo.
+                                            cuerpo' <- closureConvert interno cuerpo
+
+                                            -- escribimos la declaración en la mónada.
+                                            tell [IrFun code IrValue [(self, IrClo), (x', IrValue)] cuerpo']
+
+                                            let leer v = maybe (error ("Captura sin entorno (raro o lo estamos pasando mal): " ++ v)) id (lookup v env)
+                                            return (IrPack IrClo (MkClosure code (map leer fvs)))
+
+
+
+
 closureConvert env (IfZ _ c t e) = do
                                 c' <- closureConvert env c
                                 t' <- closureConvert env t

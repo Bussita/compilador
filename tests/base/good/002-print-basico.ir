@@ -1,0 +1,1 @@
+IrVal {irDeclName = "x", irDeclTy = IrValue, irDeclDef = IrPack IrInt (IrPrint "X = " (IrUnpack IrInt (IrPack IrInt (IrConst (CNat 246)))))}
