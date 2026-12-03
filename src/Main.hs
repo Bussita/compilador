@@ -93,13 +93,13 @@ compileFile f = do
                   decls <- loadFile f
                   processed <- buildModule decls
                   let bigLet = lower processed
-                  seek bigLet [] [] 0
+                  _ <- seek bigLet [] [] 0
                   return ()
       StatsCEK -> do -- evaluamos pero luego mostramos las estadísticas.
                   decls <- loadFile f
                   processed <- buildModule decls
                   let bigLet = lower processed
-                  seek bigLet [] [] 0
+                  _ <- seek bigLet [] [] 0
                   t <- getTransitions
                   d <- getDepth
                   printErrFD4 ("Cantidad de transiciones: " ++ show t ++ " / Profundidad máxima: " ++ show d)
@@ -181,6 +181,7 @@ handleDecl d = do
               td <- typecheckDecl d
               ed <- evalDecl td
               addLetDecl ed
+          _ -> failFD4 "Solo se puede hacer handleDecl con las banderas Typecheck/Eval."
 
 typecheckDecl :: MonadFD4 m => SDecl -> m (Decl TTerm)
 typecheckDecl sd = elabDecl sd >>= tcDecl

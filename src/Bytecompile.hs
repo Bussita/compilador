@@ -64,27 +64,49 @@ entero, por ejemplo:
  En lo posible, usar estos códigos exactos para poder ejecutar un
  mismo bytecode compilado en distintas implementaciones de la máquina.
 -}
+pattern NULL :: Int
 pattern NULL     = 0
+pattern RETURN :: Int
 pattern RETURN   = 1
+pattern CONST :: Int
 pattern CONST    = 2
+pattern ACCESS :: Int
 pattern ACCESS   = 3
+pattern FUNCTION :: Int
 pattern FUNCTION = 4
+pattern CALL :: Int
 pattern CALL     = 5
+pattern ADD :: Int
 pattern ADD      = 6
+pattern SUB :: Int
 pattern SUB      = 7
+pattern FIX :: Int
 pattern FIX      = 9
+pattern STOP :: Int
 pattern STOP     = 10
+pattern SHIFT :: Int
 pattern SHIFT    = 11
+pattern DROP :: Int
 pattern DROP     = 12
+pattern PRINT :: Int
 pattern PRINT    = 13
+pattern PRINTN :: Int
 pattern PRINTN   = 14
+pattern JUMP :: Int
 pattern JUMP     = 15
+pattern IFZ :: Int
 pattern IFZ      = 16
+pattern PAIR :: Int
 pattern PAIR     = 17
+pattern FST :: Int
 pattern FST      = 18
+pattern SND :: Int
 pattern SND      = 19
+pattern UNIT :: Int
 pattern UNIT     = 20
+pattern TAILCALL :: Int
 pattern TAILCALL = 21
+
 
 --función util para debugging: muestra el Bytecode de forma más legible.
 showOps :: Bytecode -> [String]
@@ -237,8 +259,6 @@ btt t          = do
                   return (tc ++ [RETURN])
 
 
-co :: Int -> Bytecode
-co n = [(CONST :: Int)] ++ [n]
 -- ord/chr devuelven los codepoints unicode, o en otras palabras
 -- la codificación UTF-32 del caracter.
 string2bc :: String -> Bytecode
@@ -308,30 +328,33 @@ runBC' (SHIFT : bs) env stack = case stack of
                                   (v : stack') -> runBC' bs (v:env) stack'
                                   _ -> failFD4 "Fallo: stack vacio al shiftear"
 runBC' (DROP : bs) env stack = case env of
-                                  (v : env') -> runBC' bs env' stack
+                                  (_ : env') -> runBC' bs env' stack
                                   _ -> failFD4 "RARO: ENTORNO VACIO."
 runBC' (PAIR : bs) env stack = case stack of
                                   (v2 : (v1 : stack')) -> runBC' bs env (VPair v1 v2 : stack')
                                   _ -> failFD4 "Error al evaluar tupla."
 runBC' (FST : bs) env stack = case stack of
-                                (VPair v1 v2 :stack') -> runBC' bs env (v1 : stack')
+                                (VPair v1 _ :stack') -> runBC' bs env (v1 : stack')
                                 _ -> failFD4 "Se esperaba una tupla en FST."
 runBC' (SND : bs) env stack = case stack of
-                                (VPair v1 v2 : stack') -> runBC' bs env (v2 : stack')
+                                (VPair _ v2 : stack') -> runBC' bs env (v2 : stack')
                                 _ -> failFD4 "Se esperaba una tupla en SND."
 runBC' (UNIT : bs) env stack = runBC' bs env (VUnit : stack)
-runBC' (PRINTN : bs) env stack@(I n : stack') = printFD4 (show n) >> runBC' bs env stack
+runBC' (PRINTN : bs) env stack@(I n : _) = printFD4 (show n) >> runBC' bs env stack
 runBC' (PRINT : bs) env stack = case break (== NULL) bs of
   (msg, _:rest) -> (liftIO . putStr) (bc2string msg) >> runBC' rest env stack
+  _ -> failFD4 "Error en runtime en PRINT."
 runBC' (FIX : bs) env stack = case stack of
                                 (Fun ef cf : stack') -> let efix = ((Fun efix cf) : ef) in runBC' bs env (Fun efix cf : stack')
                                 _ -> failFD4 "Error en FIX."
 runBC' (IFZ : (len :bs)) env (I v:stack) = if v == 0 then runBC' bs env stack else runBC' (drop len bs) env stack
 runBC' (JUMP : (len : bs)) env stack = runBC' (drop len bs) env stack
-runBC' (STOP : _ ) env stack = return ()
+runBC' (STOP : _ ) _ _ = return ()
 
-runBC' (TAILCALL : bs) env stack = case stack of
+runBC' (TAILCALL : _) _ stack = case stack of
                                   (v : (Fun ef cf : stack')) -> runBC' cf (v : ef) stack'
+                                  _ -> failFD4 "Error en runtime en TAILCALL."
+runBC' _ _ _ = failFD4 "Error en runtime."
 
 semBinaryOp :: Opcode -> Int -> Int -> Int
 semBinaryOp ADD x y=  x + y

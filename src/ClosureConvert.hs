@@ -30,8 +30,8 @@ capturas :: TTerm -> [Name]
 capturas ttm = nub (go ttm)
     where 
       go (V _ (Free n))            = [n] 
-      go (V _ (Bound n))           = []
-      go (V _ (Global n))          = []
+      go (V _ (Bound _))           = []
+      go (V _ (Global _))          = []
       go (Const _ _)               = []
       go (Lam _ _ _ (Sc1 t))     = go t
       go (Fix _ _ _ _ _ (Sc2 t)) = go t
@@ -60,10 +60,10 @@ closureConvert :: [(Name, Ir)] -> TTerm -> StateT Int (Writer [IrDecl]) Ir
 closureConvert env (V _ (Free x)) = case lookup x env of
                                       Just ir -> return ir
                                       Nothing -> error ("variable sin entorno: " ++ x)
-closureConvert _ (V _ (Bound x)) = error "No debería llegar acá"
+closureConvert _ (V _ (Bound _)) = error "No debería llegar acá"
 closureConvert _ (V _ (Global x)) = return (IrGlobal x)
 closureConvert _ (Const _ c) = case c of
-                                  CNat n -> return (IrPack IrInt (IrConst c))
+                                  CNat _ -> return (IrPack IrInt (IrConst c))
                                   CUnit  -> return (IrPack IrUnitTy (IrUnit))
 closureConvert env t@(Lam _ name _ sc) = do
                                       -- pedimos nombres para self code y la x de lambda x.
@@ -97,6 +97,7 @@ closureConvert env t@(Lam _ name _ sc) = do
                                       -- tenemos que packear porque estamos creando un valor de un tipo.
                                       return (IrPack IrClo (MkClosure code (map leer fvs)))
 {-
+fun a -> fun b -> fun c -> a + c
 Todo lam se compila a un mkclosure
 Toda funcion que tenia en mi programa pasa a ser una clausura incluso aunque no haya freevars que capturar
 La lista de argumentos se llena cuando se HACE LA CLAUSURA (NO EN LA APLICACION)
@@ -184,9 +185,5 @@ runCC :: Module -> IrDecls
 runCC modulo = let  (cuerpos, funs) = runWriter (evalStateT (mapM (closureConvert [] . declBody) modulo) 0)
                     vals = zipWith (\d b -> IrVal (declName d) IrValue b) modulo cuerpos
                in IrDecls (funs ++ vals)
-
--- que toma runWriter? 
--- toma un writer con [IrDecl] (la lista de decls que se va escribiendo) y Ir (nuestro a)
--- pero deberia ser un [IrDecl] el a ??
 
 

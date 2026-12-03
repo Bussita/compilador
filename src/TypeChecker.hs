@@ -21,7 +21,6 @@ import Global
 import MonadFD4
 import PPrint
 import Subst
-import Control.Monad ( when )
 import qualified Data.Map.Strict as M
 
 type TySubst = M.Map Name Ty -- Data.Map.Strict
